@@ -856,73 +856,17 @@ class ExpensesController extends Controller
             abort_unless(in_array((int) $validated['user_id'], $accessibleUserIds, true), 403, '403 Forbidden');
         }
 
-        $expenses = Expenses::with(['expense_type', 'users.getdesignation', 'users.getbranch', 'users.getdivision', 'users.getdepartment'])
-            ->when($accessibleUserIds !== null, function ($query) use ($accessibleUserIds) {
-                $query->whereIn('user_id', $accessibleUserIds);
-            })
-            ->when(!empty($validated['user_id']), function ($query) use ($validated) {
-                $query->where('user_id', $validated['user_id']);
-            })
-            // PDF report excludes pending (0) and rejected (2) expenses
-            ->whereNotIn('checker_status', ['0', '2'])
-            ->whereBetween('date', [$validated['start_date'], $validated['end_date']])
-            ->orderBy('date')
-            ->orderBy('user_id')
-            ->get();
-
-        // Only render expense types present in the selected report. The master contains
-        // payroll-specific variants, so showing every row creates dozens of empty columns.
-        $expenseTypes = ExpensesType::query()
-            ->whereIn('id', $expenses->pluck('expenses_type')->filter()->unique())
-            ->select('id', 'name')
-            ->orderBy('name')
-            ->get()
-            ->groupBy(function ($type) {
-                return trim((string) $type->name);
-            })
-            ->map(function ($types, $name) {
-                return [
-                    'name' => $name,
-                    'ids' => $types->pluck('id')->map(function ($id) {
-                        return (int) $id;
-                    })->all(),
-                ];
-            })
-            ->values();
-        $attendanceByUserDate = Attendance::query()
-            ->whereIn('user_id', $expenses->pluck('user_id')->unique())
-            ->whereBetween('punchin_date', [$validated['start_date'], $validated['end_date']])
-            ->orderBy('punchin_time')
-            ->get()
-            ->keyBy(function ($attendance) {
-                return $attendance->user_id . '|' . Carbon::parse($attendance->punchin_date)->toDateString();
-            });
-
-        $statusLabels = [
-            '0' => 'Pending',
-            '1' => 'Approved',
-            '2' => 'Rejected',
-            '3' => 'Checked',
-            '4' => 'Checked By Reporting',
-            '5' => 'Hold',
-        ];
-
-        $pdf = PDF::loadView('expenses.pdf', [
-            'expenses' => $expenses,
-            'expenseTypes' => $expenseTypes,
-            'attendanceByUserDate' => $attendanceByUserDate,
-            'startDate' => Carbon::parse($validated['start_date']),
-            'endDate' => Carbon::parse($validated['end_date']),
-            'submissionDate' => Carbon::now(),
-            'selectedUser' => !empty($validated['user_id']) ? User::find($validated['user_id']) : null,
-            'statusLabels' => $statusLabels,
-        ])->setPaper('a4', 'landscape');
+        $pdf = app(\App\Services\ExpensePdfService::class)->build(
+            $accessibleUserIds,
+            !empty($validated['user_id']) ? (int) $validated['user_id'] : null,
+            $validated['start_date'],
+            $validated['end_date']
+        );
 
         return $pdf->download(
-            'expense-report-' . $validated['start_date'] . '-to-' . $validated['end_date'] . '.pdf'
+            \App\Services\ExpensePdfService::fileName($validated['start_date'], $validated['end_date'])
         );
     }
-
 
     public function rejectExpense(Request $request)
     {

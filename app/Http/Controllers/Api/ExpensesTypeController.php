@@ -829,4 +829,75 @@ class ExpensesTypeController extends Controller
         }
         return response()->json(['status' => 'success', 'message' => 'Expense reject successfully']);
     }
+
+    /**
+     * Users whose expense PDF the logged-in user may download:
+     * the user themself + everyone reporting to them (full hierarchy).
+     */
+    public function expensePdfUsers(Request $request)
+    {
+        try {
+            $user = $request->user();
+            $accessibleUserIds = array_map('intval', getUsersReportingToAuth($user->id));
+
+            $users = User::query()
+                ->where('active', 'Y')
+                ->whereIn('id', $accessibleUserIds)
+                ->whereDoesntHave('roles', function ($query) {
+                    $query->where('id', 29);
+                })
+                ->select('id', 'name', 'employee_codes')
+                ->orderBy('name')
+                ->get()
+                ->map(function ($item) use ($user) {
+                    return [
+                        'id' => $item->id,
+                        'name' => $item->name,
+                        'employee_codes' => $item->employee_codes,
+                        'label' => ($item->employee_codes ? '(' . $item->employee_codes . ') ' : '') . $item->name,
+                        'is_self' => (int) $item->id === (int) $user->id,
+                    ];
+                })
+                ->values();
+
+            return response()->json(['status' => 'success', 'message' => 'Data retrieved successfully.', 'data' => $users], $this->successStatus);
+        } catch (\Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], $this->internalError);
+        }
+    }
+
+    /**
+     * Same PDF as CRM "Download Expense PDF", restricted to the reporting hierarchy.
+     * Returns application/pdf on success, JSON on error.
+     */
+    public function expensePdfDownload(Request $request)
+    {
+        try {
+            $validator = Validator::make($request->all(), [
+                'user_id' => ['nullable', 'integer', 'exists:users,id'],
+                'start_date' => ['required', 'date'],
+                'end_date' => ['required', 'date', 'after_or_equal:start_date'],
+            ]);
+            if ($validator->fails()) {
+                return response()->json(['status' => 'error', 'message' => $validator->errors()->first()], $this->badrequest);
+            }
+
+            $user = $request->user();
+            $accessibleUserIds = array_map('intval', getUsersReportingToAuth($user->id));
+            $userId = $request->filled('user_id') ? (int) $request->input('user_id') : null;
+
+            if ($userId !== null && !in_array($userId, $accessibleUserIds, true)) {
+                return response()->json(['status' => 'error', 'message' => 'You are not allowed to download this user\'s expenses.'], 403);
+            }
+
+            $startDate = Carbon::parse($request->input('start_date'))->toDateString();
+            $endDate = Carbon::parse($request->input('end_date'))->toDateString();
+
+            $pdf = app(\App\Services\ExpensePdfService::class)->build($accessibleUserIds, $userId, $startDate, $endDate);
+
+            return $pdf->download(\App\Services\ExpensePdfService::fileName($startDate, $endDate));
+        } catch (\Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], $this->internalError);
+        }
+    }
 }

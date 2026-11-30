@@ -395,6 +395,8 @@ Route::group(['middleware' => ['auth:users,customers']], function () {
     Route::post('updateExpense', [ExpensesTypeController::class, 'updateExpense']);
     Route::post('approveExpense', [ExpensesTypeController::class, 'approveExpense']);
     Route::post('rejectExpense', [ExpensesTypeController::class, 'rejectExpense']);
+    Route::post('expensePdfUsers', [ExpensesTypeController::class, 'expensePdfUsers']);
+    Route::post('expensePdfDownload', [ExpensesTypeController::class, 'expensePdfDownload']);
     //Dealer Appointment
     Route::get('getappointments', [DealerAppointmentController::class, 'getappointments']);
     Route::get('getappointmentsDetails', [DealerAppointmentController::class, 'getappointmentsDetails']);
