@@ -27,8 +27,9 @@ class ExpensePdfService
     /**
      * @param array<int>|null $accessibleUserIds null = no restriction (all users)
      * @param int|null        $userId            null = every accessible user
+     * @param array<string>   $excludedStatuses  checker_status values left out of the report
      */
-    public function build(?array $accessibleUserIds, ?int $userId, string $startDate, string $endDate)
+    public function build(?array $accessibleUserIds, ?int $userId, string $startDate, string $endDate, array $excludedStatuses = ['0', '2'])
     {
         $expenses = Expenses::with(['expense_type', 'users.getdesignation', 'users.getbranch', 'users.getdivision', 'users.getdepartment'])
             ->when($accessibleUserIds !== null, function ($query) use ($accessibleUserIds) {
@@ -37,8 +38,10 @@ class ExpensePdfService
             ->when(!empty($userId), function ($query) use ($userId) {
                 $query->where('user_id', $userId);
             })
-            // PDF report excludes pending (0) and rejected (2) expenses
-            ->whereNotIn('checker_status', ['0', '2'])
+            // Default (CRM) excludes pending (0) and rejected (2); callers may override
+            ->when(!empty($excludedStatuses), function ($query) use ($excludedStatuses) {
+                $query->whereNotIn('checker_status', $excludedStatuses);
+            })
             ->whereBetween('date', [$startDate, $endDate])
             ->orderBy('date')
             ->orderBy('user_id')

@@ -893,7 +893,8 @@ class ExpensesTypeController extends Controller
             $startDate = Carbon::parse($request->input('start_date'))->toDateString();
             $endDate = Carbon::parse($request->input('end_date'))->toDateString();
 
-            $pdf = app(\App\Services\ExpensePdfService::class)->build($accessibleUserIds, $userId, $startDate, $endDate);
+            // App PDF includes pending (0) expenses; only rejected (2) are excluded
+            $pdf = app(\App\Services\ExpensePdfService::class)->build($accessibleUserIds, $userId, $startDate, $endDate, ['2']);
 
             return $pdf->download(\App\Services\ExpensePdfService::fileName($startDate, $endDate));
         } catch (\Exception $e) {
