@@ -542,20 +542,43 @@ class LeaveController extends Controller
     ]);
 }
 
+    /**
+     * Leave ids from the request: one id, a comma list, or an array (bulk).
+     */
+    private function leaveIdsFromRequest(Request $request, string $key): array
+    {
+        $ids = $request->input($key);
+        if (!is_array($ids)) {
+            $ids = explode(',', (string) $ids);
+        }
+        return array_values(array_unique(array_filter(array_map('intval', $ids))));
+    }
+
+    private function leaveStatusResponse(Request $request, bool $ok, string $message)
+    {
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json(['status' => $ok ? 'success' : 'error', 'message' => $message]);
+        }
+        return redirect()->back()->with($ok ? 'message_success' : 'message_danger', $message);
+    }
+
     public function approveLeave(Request $request)
     {
         try {
-            $leave = Leave::find($request['id']);
-            if ($leave && $leave->update([
-                'status' => 1,
-                'remark_status' => null
-            ])) {
-                SendPushNotification($leave->user_id, 'Your leave request from ' . $leave->from_date . ' to ' . $leave->to_date . ' has been approved.', 'leave', $leave->id, 'Leave approved');
-                return redirect()->back()->with('message_success', 'Leave Approved Successfully');
+            $ids = $this->leaveIdsFromRequest($request, 'id');
+            $count = 0;
+            foreach (Leave::whereIn('id', $ids)->get() as $leave) {
+                if ($leave->update(['status' => 1, 'remark_status' => null])) {
+                    $count++;
+                    SendPushNotification($leave->user_id, 'Your leave request from ' . $leave->from_date . ' to ' . $leave->to_date . ' has been approved.', 'leave', $leave->id, 'Leave approved');
+                }
             }
-            return redirect()->back()->with('message_danger', 'Error in Leave Approved')->withInput();
+            if ($count === 0) {
+                return $this->leaveStatusResponse($request, false, 'Error in Leave Approved');
+            }
+            return $this->leaveStatusResponse($request, true, $count > 1 ? $count . ' Leaves Approved Successfully' : 'Leave Approved Successfully');
         } catch (\Exception $e) {
-            return redirect()->back()->withErrors($e->getMessage())->withInput();
+            return $this->leaveStatusResponse($request, false, $e->getMessage());
         }
     }
 
@@ -564,19 +587,22 @@ class LeaveController extends Controller
     {
         $remark_status  = $request['remark_status'] ?? null;
         try {
-            $leave = Leave::find($request['leave_id']);
-            if ($leave && $leave->update([
-                'status' => 2,
-                'remark_status' => $remark_status ?? null,
-            ])) {
-                $message = 'Your leave request from ' . $leave->from_date . ' to ' . $leave->to_date . ' has been rejected.';
-                if ($remark_status) $message .= ' Remark: ' . $remark_status;
-                SendPushNotification($leave->user_id, $message, 'leave', $leave->id, 'Leave rejected');
-                return Redirect::to('leaves')->with('message_success', 'Leave Rejected Successfully');
+            $ids = $this->leaveIdsFromRequest($request, 'leave_id');
+            $count = 0;
+            foreach (Leave::whereIn('id', $ids)->get() as $leave) {
+                if ($leave->update(['status' => 2, 'remark_status' => $remark_status])) {
+                    $count++;
+                    $message = 'Your leave request from ' . $leave->from_date . ' to ' . $leave->to_date . ' has been rejected.';
+                    if ($remark_status) $message .= ' Remark: ' . $remark_status;
+                    SendPushNotification($leave->user_id, $message, 'leave', $leave->id, 'Leave rejected');
+                }
             }
-            return redirect()->back()->with('message_danger', 'Error in Leave Rejected')->withInput();
+            if ($count === 0) {
+                return $this->leaveStatusResponse($request, false, 'Error in Leave Rejected');
+            }
+            return $this->leaveStatusResponse($request, true, $count > 1 ? $count . ' Leaves Rejected Successfully' : 'Leave Rejected Successfully');
         } catch (\Exception $e) {
-            return redirect()->back()->withErrors($e->getMessage())->withInput();
+            return $this->leaveStatusResponse($request, false, $e->getMessage());
         }
     }
 

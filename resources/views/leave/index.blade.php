@@ -69,6 +69,10 @@
                 </form>
                 @endif
                 <div class="next-btn">
+                  <div class="btn-group multi-a-r d-none fk-preserve-list-action">
+                    <button type="button" class="btn btn-success btn-sm bulk-approve mr-1" title="Approve Selected">Approve</button>
+                    <button type="button" class="btn btn-danger btn-sm bulk-reject mr-2" title="Reject Selected">Reject</button>
+                  </div>
    <!-- <div class="p-2">
     <a href="{{ route('leaves.export') }}?executive_id={{ old('executive_id') }}&start_date={{ old('start_date') }}&end_date={{ old('end_date') }}"
        class="btn btn-just-icon btn-theme" title="Download Leaves Report">
@@ -124,7 +128,7 @@
             </span>
           </div>
           @endif
-          <div class="alert " style="display: none;">
+          <div class="alert" id="leaveAjaxAlert" style="display: none;">
             <button type="button" class="close" data-dismiss="alert" aria-label="Close">
               <i class="material-icons">close</i>
             </button>
@@ -133,6 +137,7 @@
           <div class="table-responsive">
             <table id="getattendance" class="table table-striped table-bordered table-hover w-100">
               <thead class=" text-primary">
+                <th><input type="checkbox" id="check_all" /></th>
                 <th>No</th>
                 
                 <th>User ID</th>
@@ -360,19 +365,19 @@
           </h4>
         </div>
         <div class="modal-body">
-          <form method="POST" action="{{ route('rejectLeave') }}" enctype="multipart/form-data" id="createleadstagesForm_new"> @csrf
+          <form method="POST" action="{{ route('rejectLeave') }}" id="rejectLeaveForm"> @csrf
             <div class="row">
               <div class="col-md-6">
                 <div class="input_section">
                   <label class="col-form-label">Remark</label>
                   <div>
-                    <input type="text" name="remark_status" id="remark_status" class="form-control" value="{!! old( 'remark_status') !!}" required> <br><br>
+                    <input type="text" name="remark_status" id="remark_status" class="form-control" required> <br><br>
                     <input type="text" name="leave_id" id="leave_id" class="form-control" hidden>
                   </div>
                 </div>
               </div>
             </div>
-            <button class="btn btn-info save"> Submit</button>
+            <button type="submit" id="rejectLeaveSubmit" class="btn btn-info save"> Submit</button>
           </form>
         </div>
       </div>
@@ -397,9 +402,10 @@
       var table = $('#getattendance').DataTable({
         processing: true,
         serverSide: true,
-        "order": [
-          [0, 'desc']
-        ],
+        // remember page / page length across refreshes
+        stateSave: true,
+        stateDuration: 0,
+        "order": [],
         "retrieve": true,
         ajax: {
           url: "{{url('leaves')}}",
@@ -411,6 +417,12 @@
         },
 
         columns: [{
+            data: 'checkbox',
+            name: 'checkbox',
+            orderable: false,
+            searchable: false
+          },
+          {
             data: 'DT_RowIndex',
             name: 'DT_RowIndex',
             orderable: false,
@@ -520,57 +532,135 @@
             }
             $('.message').append(data.message);
             //oTable.draw();
-            table.draw();
+            table.draw(false);
           },
         });
       });
 
 
 
-      //approve
-      $('body').on('click', '.approve_status', function() {
-        var id = $(this).attr("value");
-        var token = $("meta[name='csrf-token']").attr("content");
-        if (!confirm("Are You sure want Approve Leave")) {
-          return false;
-        }
+      // ---------- selection ----------
+      function selectedLeaveIds() {
+        return $('.checked_all:checked').map(function() {
+          return this.value;
+        }).get();
+      }
 
+      function syncLeaveBulkActions() {
+        var boxes = $('.checked_all');
+        var checked = boxes.filter(':checked').length;
+        $('.multi-a-r').toggleClass('d-none', checked === 0);
+        $('#check_all')
+          .prop('checked', boxes.length > 0 && checked === boxes.length)
+          .prop('indeterminate', checked > 0 && checked < boxes.length);
+      }
+
+      $('body').on('click', '#check_all', function() {
+        $('.checked_all').prop('checked', $(this).prop('checked'));
+        syncLeaveBulkActions();
+      });
+      $('body').on('change', '.checked_all', syncLeaveBulkActions);
+      $('#getattendance').on('draw.dt', function() {
+        $('#check_all').prop('checked', false).prop('indeterminate', false);
+        syncLeaveBulkActions();
+      });
+
+      function showLeaveMessage(data) {
+        var ok = data && data.status == 'success';
+        $('#leaveAjaxAlert .message').text(data && data.message ? data.message : 'Something went wrong');
+        $('#leaveAjaxAlert')
+          .removeClass('alert-success alert-danger')
+          .addClass(ok ? 'alert-success' : 'alert-danger')
+          .show();
+      }
+
+      // reload rows but stay on the current page
+      function reloadLeaves() {
+        table.ajax.reload(null, false);
+      }
+
+      // ---------- approve ----------
+      function approveLeaves(ids) {
+        var msg = ids.length > 1 ? 'Are You sure want Approve ' + ids.length + ' Leaves' : 'Are You sure want Approve Leave';
+        if (!confirm(msg)) {
+          return;
+        }
         $.ajax({
           url: "{{ url('approveLeave')}}",
           type: 'POST',
+          dataType: 'json',
           data: {
-            _token: token,
-            id: id
+            _token: $("meta[name='csrf-token']").attr("content"),
+            id: ids
           },
           success: function(data) {
-            $('.message').empty();
-            $('.alert').show();
-            if (data.status == 'success') {
-              $('.alert').addClass("alert-success");
-            } else {
-              $('.alert').addClass("alert-danger");
-            }
-            $('.message').append(data.message);
-            //oTable.draw();
-            table.draw();
+            showLeaveMessage(data);
+            reloadLeaves();
           },
+          error: function() {
+            showLeaveMessage(null);
+          }
         });
+      }
+
+      $('body').on('click', '.approve_status', function() {
+        approveLeaves([$(this).attr("value")]);
       });
 
+      $('body').on('click', '.bulk-approve', function() {
+        var ids = selectedLeaveIds();
+        if (!ids.length) {
+          alert('Please select at least one leave');
+          return;
+        }
+        approveLeaves(ids);
+      });
+
+      // ---------- reject ----------
+      function openRejectModal(ids) {
+        var msg = ids.length > 1 ? 'Are You sure want reject ' + ids.length + ' Leaves' : 'Are You sure want reject Leave';
+        if (!confirm(msg)) {
+          return;
+        }
+        $('#leave_id').val(ids.join(','));
+        $('#remark_status').val('');
+        $("#rejec_leave").modal();
+      }
 
       $('body').on('click', '.reject_status', function() {
-        var id = $(this).attr("value");
-        var token = $("meta[name='csrf-token']").attr("content");
-        if (!confirm("Are You sure want reject Leave")) {
-          return false;
-        } else {
-          $('#leave_id').val(id);
-          $("#rejec_leave").modal();
-        }
-
+        openRejectModal([$(this).attr("value")]);
       });
 
+      $('body').on('click', '.bulk-reject', function() {
+        var ids = selectedLeaveIds();
+        if (!ids.length) {
+          alert('Please select at least one leave');
+          return;
+        }
+        openRejectModal(ids);
+      });
 
+      $('#rejectLeaveForm').on('submit', function(e) {
+        e.preventDefault();
+        var btn = $('#rejectLeaveSubmit').prop('disabled', true);
+        $.ajax({
+          url: $(this).attr('action'),
+          type: 'POST',
+          dataType: 'json',
+          data: $(this).serialize(),
+          success: function(data) {
+            $("#rejec_leave").modal('hide');
+            showLeaveMessage(data);
+            reloadLeaves();
+          },
+          error: function() {
+            showLeaveMessage(null);
+          },
+          complete: function() {
+            btn.prop('disabled', false);
+          }
+        });
+      });
 
     });
 

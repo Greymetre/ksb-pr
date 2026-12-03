@@ -19,6 +19,9 @@ class LeaveDataTable extends DataTable
         return datatables()
             ->eloquent($query)
             ->addIndexColumn()
+                ->addColumn('checkbox', function ($query) {
+                    return '<input type="checkbox" class="checked_all" value="' . $query->id . '" />';
+                })
                 // ->editColumn('punchin_date', function ($data) {
                 //     return isset($data->punchin_date) ? stringtodate($data->punchin_date) : '';
                 // })
@@ -79,7 +82,7 @@ class LeaveDataTable extends DataTable
                                 ' . $btn . '
                             </div>';
                 })
-                ->rawColumns(['action', 'action_status', 'status']);
+                ->rawColumns(['checkbox', 'action', 'action_status', 'status']);
     }
 
     /**
