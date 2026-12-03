@@ -20,6 +20,10 @@ class LeaveDataTable extends DataTable
             ->eloquent($query)
             ->addIndexColumn()
                 ->addColumn('checkbox', function ($query) {
+                    // only pending leaves can be picked for bulk approve / reject
+                    if ($query->status != 0) {
+                        return '';
+                    }
                     return '<input type="checkbox" class="checked_all" value="' . $query->id . '" />';
                 })
                 // ->editColumn('punchin_date', function ($data) {

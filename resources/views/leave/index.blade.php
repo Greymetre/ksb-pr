@@ -551,6 +551,7 @@
         var checked = boxes.filter(':checked').length;
         $('.multi-a-r').toggleClass('d-none', checked === 0);
         $('#check_all')
+          .prop('disabled', boxes.length === 0)
           .prop('checked', boxes.length > 0 && checked === boxes.length)
           .prop('indeterminate', checked > 0 && checked < boxes.length);
       }
