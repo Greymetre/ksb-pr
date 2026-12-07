@@ -39,6 +39,7 @@ return [
         'Dealer Board',
         'Wall Painting',
         'Dealer Factory Visit',
+        'Executive Meet',
         'Others'
     ],
     'redeem_mode' => [
