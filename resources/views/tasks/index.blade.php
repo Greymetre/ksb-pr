@@ -30,6 +30,16 @@
                     
                     
                     <div class="p-2" style="width:200px;">
+                      <select class="select2" name="department_id" id="department_id" data-style="select-with-transition" title="Department">
+                        <option value="">Select Department</option>
+                        @foreach($departments ?? [] as $department)
+                        <option value="{{ $department->id }}">{{ $department->name }}</option>
+                        @endforeach
+                        <option value="none">No Department</option>
+                      </select>
+                    </div>
+
+                    <div class="p-2" style="width:200px;">
                       <select class="selectpicker" name="status" id="status" data-style="select-with-transition" title="Status">
                         <option value="">Select Status</option>
                         @if(@isset($statuses ))
@@ -82,7 +92,7 @@
                   <a href="{{ route('tasks.create') }}" class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.add') !!} {!! trans('panel.task.title_singular') !!}"><i class="material-icons">add_circle</i></a>
                   @endif -->
                   @if(auth()->user()->can(['tasks_download']))
-                    <a href="{{ URL::to('tasks-download') }}" class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.download') !!} {!! trans('panel.task.title') !!}"><i class="material-icons">cloud_download</i></a>
+                    <a href="{{ URL::to('tasks-download') }}" id="tasksDownloadBtn" class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.download') !!} {!! trans('panel.task.title') !!}"><i class="material-icons">cloud_download</i></a>
                   @endif
                   <a href="{{ route('tasks.create') }}" class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.add') !!} {!! trans('panel.task.title_singular') !!}"><i class="material-icons">add_circle</i></a>
                 </div>
@@ -164,6 +174,7 @@
 <script type="text/javascript">
 $(document).ready(function() {
     $('#user_id').select2();
+    $('#department_id').select2();
     oTable = $('#gettasks').DataTable({
         processing: true,
         "serverSide": true,
@@ -178,8 +189,8 @@ $(document).ready(function() {
               d.start_date = $('#start_date').val(),
               d.end_date = $('#end_date').val(),
               d.status = $('#status').val(),
+              d.department_id = $('#department_id').val(),
               // set by the dashboard cards above the list
-              d.department_id = window.TaskDash ? TaskDash.state.department_id : '',
               d.priority_id = window.TaskDash ? TaskDash.state.priority_id : '',
               d.bucket = window.TaskDash ? TaskDash.state.bucket : ''
           }
@@ -221,6 +232,26 @@ $(document).ready(function() {
       $('#user_id').change(function() {
         oTable.draw();
       });
+      $('#department_id').change(function() {
+        oTable.draw();
+      });
+
+    // Excel export with the same filters as the list on screen.
+    $(document).on('click', '#tasksDownloadBtn', function (e) {
+      e.preventDefault();
+      var params = {
+        user_id: $('#user_id').val() || '',
+        department_id: $('#department_id').val() || '',
+        status: $('#status').val() || '',
+        start_date: $('#start_date').val() || '',
+        end_date: $('#end_date').val() || '',
+        priority_id: window.TaskDash ? TaskDash.state.priority_id : '',
+        bucket: window.TaskDash ? TaskDash.state.bucket : ''
+      };
+      Object.keys(params).forEach(function (k) { if (!params[k]) delete params[k]; });
+      var query = $.param(params);
+      window.location.href = this.href.split('?')[0] + (query ? '?' + query : '');
+    });
     // $(document).on('click', '.show', function(){
     //   var base_url =$('.baseurl').data('baseurl');
     //   var id = $(this).attr('value');

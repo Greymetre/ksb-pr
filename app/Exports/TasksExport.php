@@ -4,6 +4,8 @@ namespace App\Exports;
 
 use App\Models\Tasks;
 use App\Models\TaskAssignment;
+use App\DataTables\TasksDataTable;
+use Illuminate\Http\Request;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -23,9 +25,9 @@ class TasksExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
     protected $tasks;
     protected $maxComments = 0;
 
-    public function __construct()
+    public function __construct(?Request $request = null)
     {
-        $this->tasks = $this->getTasks();
+        $this->tasks = $this->getTasks($request ?? request());
 
         // Calculate max comments across all tasks
         $this->maxComments = $this->tasks->map(function ($task) {
@@ -33,28 +35,16 @@ class TasksExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
         })->max();
     }
 
-    public function getTasks()
+    /** The tasks the task list shows for the same filters. */
+    public function getTasks(Request $request)
     {
-        $assignedTaskIds = TaskAssignment::where('user_id', auth()->user()->id)->pluck('task_id');
-        $userids = getUsersReportingToAuth();
-
-        $query = Tasks::with([
+        return TasksDataTable::filteredTasks($request)->with([
             'users',
             'statusname',
             'task_priority',
             'task_department',
             'latest_comments'
-        ])->whereHas('users', function ($query) use ($userids) {
-            if (!auth()->user()->hasRole('superadmin') && !auth()->user()->hasRole('Admin')) {
-                // Optional filter if needed
-            }
-        });
-
-        if (!auth()->user()->hasRole('superadmin')) {
-            $query->whereIn('id', $assignedTaskIds);
-        }
-
-        return $query->latest()->get();
+        ])->latest()->get();
     }
 
     public function collection()

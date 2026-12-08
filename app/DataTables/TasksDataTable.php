@@ -170,21 +170,24 @@ class TasksDataTable extends DataTable
     // }
     public function query(Tasks $model,Request $request)
     {
-        $finalQuery = self::visibleTasks($request)->with([
+        return self::filteredTasks($request)->with([
             'users',
             'statusname',
             'task_priority',
             'task_department',
             'latest_comments'
-        ]);
+        ])->newQuery();
+    }
+
+    /**
+     * Exactly the tasks the list shows for these filters (also used by the Excel export).
+     */
+    public static function filteredTasks(Request $request)
+    {
+        $finalQuery = self::visibleTasks($request);
 
         if ($request->status) {
             $finalQuery->where('task_status', $request->status);
-        }
-        if ($request->department_id) {
-            $request->department_id === 'none'
-                ? $finalQuery->whereNull('task_department_id')
-                : $finalQuery->where('task_department_id', $request->department_id);
         }
         if ($request->priority_id) {
             $request->priority_id === 'none'
@@ -196,14 +199,15 @@ class TasksDataTable extends DataTable
             self::applyBucket($finalQuery, $request->bucket);
         }
 
-        return $finalQuery->newQuery();
+        return $finalQuery;
     }
 
     /**
      * Tasks the logged-in user may see, narrowed by the list's Filters panel
-     * (assigned user, assigned date range). Shared by the list and the dashboard counts.
+     * (assigned user, department, assigned date range). Shared by the list, export and dashboard.
+     * $withDepartment = false leaves out the department filter (dashboard's department-wise table).
      */
-    public static function visibleTasks(Request $request)
+    public static function visibleTasks(Request $request, bool $withDepartment = true)
     {
         $user_id = $request->user_id ?? null;
         $start_date = $request->start_date ?? null;
@@ -222,6 +226,12 @@ class TasksDataTable extends DataTable
 
         if ($user_id) {
             $finalQuery->whereIn('id', TaskAssignment::where('user_id', $user_id)->pluck('task_id'));
+        }
+
+        if ($withDepartment && $request->department_id) {
+            $request->department_id === 'none'
+                ? $finalQuery->whereNull('task_department_id')
+                : $finalQuery->where('task_department_id', $request->department_id);
         }
 
         if ($start_date && $end_date) {

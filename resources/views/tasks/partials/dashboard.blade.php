@@ -1,6 +1,7 @@
 {{-- Task overview above the task list. Counts come from tasks.dashboard (same visibility and
      Filters panel as the list). Clicking any number filters the list below.
-     Exposes window.TaskDash.state ({bucket, department_id, priority_id}) for the DataTable ajax.
+     Exposes window.TaskDash.state ({bucket, priority_id}) for the DataTable ajax and the export;
+     department, status and assigned user live in the Filters panel (#department_id, #status, #user_id).
      Built from divs (not <table>) so the theme's DataTable styling does not apply. --}}
 <style>
    .tdx { --tdx-border: var(--fk-list-border, rgba(120,160,255,.14)); --tdx-panel: var(--fk-list-panel, rgba(8,20,50,.58));
@@ -133,7 +134,7 @@
    var BUCKET_LABELS = { open: 'Open', overdue: 'Overdue', today: 'Due Today' };
 
    // Filters the dashboard adds on top of the Filters panel. Status lives in the panel's #status.
-   var state = { bucket: '', department_id: '', priority_id: '' };
+   var state = { bucket: '', priority_id: '' };
    var names = { department: {}, priority: {} };
    window.TaskDash = { state: state };
 
@@ -145,6 +146,7 @@
    function pct(part, whole) { return whole > 0 ? Math.round(part * 100 / whole) : 0; }
 
    function currentStatus() { return $('#status').val() || ''; }
+   function currentDept() { return $('#department_id').val() || ''; }
    function setStatus(v) {
       $('#status').val(v || '');
       if ($.fn.selectpicker && $('#status').data('selectpicker')) $('#status').selectpicker('refresh');
@@ -158,10 +160,14 @@
       // next: {status?, bucket?, department_id?, priority_id?}; status and bucket exclude each other.
       if ('status' in next) { setStatus(next.status); if (next.status) state.bucket = ''; }
       if ('bucket' in next) { state.bucket = next.bucket || ''; if (next.bucket) setStatus(''); }
-      if ('department_id' in next) state.department_id = next.department_id || '';
       if ('priority_id' in next) state.priority_id = next.priority_id || '';
+      if ('department_id' in next && String(next.department_id || '') !== currentDept()) {
+         // Its change handlers redraw the list and reload the counts.
+         $('#department_id').val(next.department_id || '').trigger('change');
+      } else if (window.oTable) {
+         oTable.draw();
+      }
       refreshActive();
-      if (window.oTable) oTable.draw();
       scrollToList();
    }
 
@@ -230,7 +236,8 @@
 
    function refreshActive() {
       var tags = [], st = currentStatus(), user = $('#user_id').val() || '';
-      if (state.department_id) tags.push(['department_id', 'Department: ' + (names.department[state.department_id] || state.department_id)]);
+      var dept = currentDept();
+      if (dept) tags.push(['department_id', 'Department: ' + (names.department[dept] || $.trim($('#department_id option:selected').text()))]);
       if (state.priority_id) tags.push(['priority_id', 'Priority: ' + (names.priority[state.priority_id] || state.priority_id)]);
       if (state.bucket) tags.push(['bucket', BUCKET_LABELS[state.bucket]]);
       if (st) tags.push(['status', 'Status: ' + st]);
@@ -248,7 +255,7 @@
          $(this).toggleClass('is-active', on);
       });
       $('#tdPriorities .tdx-bar-row').each(function () { $(this).toggleClass('is-active', String($(this).data('priority')) === String(state.priority_id)); });
-      $('#tdDepartments .tdx-list-row').each(function () { $(this).toggleClass('is-active', String($(this).data('dept')) === String(state.department_id)); });
+      $('#tdDepartments .tdx-list-row').each(function () { $(this).toggleClass('is-active', String($(this).data('dept')) === String(dept)); });
    }
 
    // ---------- data ----------
@@ -257,6 +264,7 @@
       if (xhr) xhr.abort();
       xhr = $.get(@json(route('tasks.dashboard')), {
          user_id: $('#user_id').val(),
+         department_id: currentDept(),
          start_date: $('#start_date').val(),
          end_date: $('#end_date').val()
       }).done(render).fail(function (x) {
@@ -266,9 +274,9 @@
 
    $(function () {
       load();
-      // The Filters panel changes the counts (assigned user, date range).
-      $('#user_id, #start_date, #end_date').on('change', load);
-      $('#user_id').on('change', refreshActive);
+      // The Filters panel changes the counts (assigned user, department, date range).
+      $('#user_id, #department_id, #start_date, #end_date').on('change', load);
+      $('#user_id, #department_id').on('change', refreshActive);
       $('#status').on('change', function () { if (currentStatus()) state.bucket = ''; refreshActive(); });
 
       $('#taskDashboard').on('click', '[data-filter]', function (e) {
@@ -277,20 +285,25 @@
       });
       $('#tdActiveFilters').on('click', '[data-clear]', function () {
          var what = $(this).data('clear');
-         var userChanged = false;
+         if (what === 'user_id' || what === 'department_id') {
+            // Its change handlers redraw the list and reload the counts.
+            $('#' + what).val('').trigger('change');
+            return;
+         }
          if (what === 'all') {
-            state.bucket = state.department_id = state.priority_id = '';
+            state.bucket = state.priority_id = '';
             setStatus('');
-            if ($('#user_id').val()) { $('#user_id').val('').trigger('change'); userChanged = true; }
-         } else if (what === 'user_id') {
-            $('#user_id').val('').trigger('change'); userChanged = true;
+            var panelChanged = !!($('#user_id').val() || currentDept());
+            // Update the select2 boxes without firing their redraws one by one.
+            $('#user_id, #department_id').val('').trigger('change.select2');
+            if (panelChanged) load();
          } else if (what === 'status') {
             setStatus('');
          } else {
             state[what] = '';
          }
          refreshActive();
-         if (!userChanged && window.oTable) oTable.draw();
+         if (window.oTable) oTable.draw();
       });
 
       function setHidden(h) {

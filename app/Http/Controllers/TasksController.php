@@ -51,10 +51,12 @@ class TasksController extends Controller
             $query->where('active', 'Y');
         })->select('id', 'name')->get();
         $statuses = TaskStatus::ALL;
+        $departments = TaskDepartment::select('id', 'name')->orderBy('name')->get();
 
         return $dataTable->render('tasks.index', [
             'users' => $users,
-            'statuses' => $statuses
+            'statuses' => $statuses,
+            'departments' => $departments,
         ]);
     }
 
@@ -88,7 +90,8 @@ class TasksController extends Controller
         $totals = $toInts((clone $base)->toBase()->selectRaw($sums, $bindings)->first());
 
         $departmentNames = TaskDepartment::pluck('name', 'id');
-        $departments = (clone $base)->toBase()
+        // Not narrowed by the Department filter, so every department stays comparable.
+        $departments = TasksDataTable::visibleTasks($request, false)->toBase()
             ->selectRaw('task_department_id, ' . $sums, $bindings)
             ->groupBy('task_department_id')
             ->get()
@@ -552,12 +555,13 @@ class TasksController extends Controller
         Excel::import(new TasksImport, request()->file('import_file'));
         return back();
     }
-    public function download()
+    public function download(Request $request)
     {
         abort_if(Gate::denies('tasks_download'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         if (ob_get_contents()) ob_end_clean();
         ob_start();
-        return Excel::download(new TasksExport, 'tasks.xlsx');
+        // Same filters as the list on screen (Filters panel + dashboard cards).
+        return Excel::download(new TasksExport($request), 'tasks.xlsx');
     }
     public function template()
     {
