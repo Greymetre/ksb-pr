@@ -72,6 +72,11 @@ class Kernel extends ConsoleKernel
             ->monthlyOn(1, '01:00')
             ->withoutOverlapping();
         $schedule->command('tasks:send-pending-today')->everyMinute();
+        // Daily task summary: pending tasks for assignees, approvals waiting for task creators (10:00 IST, not Sundays)
+        $schedule->command('tasks:send-daily-pending')
+            ->timezone('Asia/Kolkata')
+            ->dailyAt('10:00')
+            ->withoutOverlapping();
         // Attendance reminders: not punched in by 09:30 IST, not punched out by 20:30 IST
         $schedule->command('attendance:send-reminder punchin')
             ->timezone('Asia/Kolkata')
