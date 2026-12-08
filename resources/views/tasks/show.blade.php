@@ -131,8 +131,6 @@
 
                                  <!-- Special options -->
                                  <option value="__add__">➕ Add Department</option>
-                                 <<!-- option value="__edit__">✏️ Edit Selected</option>
-                                 <option value="__delete__">🗑️ Delete Selected</option> -->
                               </select>
                            </div>
                            @if ($errors->has('task_department_id'))
@@ -515,24 +513,6 @@
    <!-- </div> -->
 
    <!-- All modals -->
-      <!-- Edit Department Modal -->
-      <div class="modal fade" id="editDepartmentModal" tabindex="-1">
-         <div class="modal-dialog">
-            <form id="editDepartmentForm">
-               @csrf
-               <input type="hidden" id="editDepartmentId" name="id">
-               <div class="modal-content">
-                  <div class="modal-header"><h5 class="modal-title">Edit Department</h5></div>
-                  <div class="modal-body">
-                     <input name="name" id="editDepartmentName" class="form-control" required>
-                  </div>
-                  <div class="modal-footer">
-                     <button type="submit" class="btn btn-primary">Update</button>
-                  </div>
-               </div>
-            </form>
-         </div>
-      </div>
 
    <!-- task department end -->   
 
@@ -631,15 +611,6 @@
       // task new js
       let csrfToken = $('meta[name="csrf-token"]').attr('content');
       $(document).ready(function () {
-         $('#task_department_id').select2({
-            width: '100%',
-            templateResult: function (data) {
-               if (data.id === '__add__') return $('<span style="color:green;">' + data.text + '</span>');
-               if (data.id === '__edit__') return $('<span style="color:orange;">' + data.text + '</span>');
-               if (data.id === '__delete__') return $('<span style="color:red;">' + data.text + '</span>');
-               return data.text;
-            }
-         });
 
          $('#task_department_id').on('select2:select', function (e) {
             const selectedVal = e.params.data.id;
@@ -650,55 +621,8 @@
                return;
             }
 
-            if (selectedVal === '__edit__') {
-               const actualId = getActualDepartmentId();
-               if (actualId) {
-                  openEditModal(actualId);
-               } else {
-                  alert('Select a department to edit.');
-               }
-               $(this).val(null).trigger('change');
-               return;
-            }
-
-            if (selectedVal === '__delete__') {
-               const actualId = getActualDepartmentId();
-               if (actualId) {
-                  deleteDepartment(actualId);
-               } else {
-                  alert('Select a department to delete.');
-               }
-               $(this).val(null).trigger('change');
-               return;
-            }
          });
 
-         function getActualDepartmentId() {
-            const selected = $('#task_department_id').select2('data').find(
-               d => !['__add__', '__edit__', '__delete__'].includes(d.id)
-            );
-            return selected ? selected.id : null;
-         }
-
-         function openEditModal(id) {
-            const name = $('#task_department_id option[value="' + id + '"]').text();
-            $('#editDepartmentId').val(id);
-            $('#editDepartmentName').val(name);
-            $('#editDepartmentModal').modal('show');
-         }
-
-         function deleteDepartment(id) {
-            if (!confirm("Are you sure to delete this department?")) return;
-            $.ajax({
-               url: `/departments/${id}`,
-               type: 'DELETE',
-               data: { _token: '{{ csrf_token() }}' },
-               success: function () {
-                  $('#task_department_id option[value="' + id + '"]').remove();
-                  $('#task_department_id').val(null).trigger('change');
-               }
-            });
-         }
 
          // Add department AJAX
          // Make sure CSRF token is available in your HTML <head>
@@ -740,24 +664,6 @@
 
 
 
-         // Edit department AJAX
-         $('#editDepartmentForm').on('submit', function (e) {
-            e.preventDefault();
-            const id = $('#editDepartmentId').val();
-            const name = $('#editDepartmentName').val();
-            $.ajax({
-               url: `/departments/${id}`,
-               type: 'PUT',
-               data: {
-                  _token: '{{ csrf_token() }}',
-                  name: name
-               },
-               success: function (data) {
-                  $(`#task_department_id option[value="${id}"]`).text(data.name).prop('selected', true);
-                  $('#editDepartmentModal').modal('hide');
-               }
-            });
-         });
       });
 
       // radio button js
@@ -1029,5 +935,7 @@
 
 
    </script>
+
+   @include('tasks.partials.department-manage')
 
    </x-app-layout>
