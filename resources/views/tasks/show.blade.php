@@ -294,15 +294,10 @@
                               <label class="col-form-label">Assigned By<span class="text-danger"> *</span></label>
                                  <div class="form-group bmd-form-group">
                                      <select class="form-control select2" name="assigned_by" id="assigned_by" style="width: 100%;"  disabled>
-                                         @if(isset($users))
-                                             @foreach($users as $user)
-                                                 <option value="{{ $user['id'] }}"
-                                                    @if(collect(old('assigned_by', $assignedUserIds ?? []))->contains($task['user_id'])) selected @endif>
-                                                    {{ $user['name'] }}
-                                                </option>
-
-                                             @endforeach
-                                         @endif
+                                         {{-- Read-only: always the user who created the task --}}
+                                         <option value="{{ $task['created_by'] }}" selected>
+                                            {{ optional($task->createdbyname)->name ?? '-' }}
+                                         </option>
                                      </select>
                                  </div>
 
