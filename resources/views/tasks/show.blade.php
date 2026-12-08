@@ -337,7 +337,27 @@
                                  </div>
                                  @endif
                            </div>
-                        </div> 
+                        </div>
+
+                     <!-- start date (read-only): when the task was created -->
+                        <div class="col-md-4">
+                           <div class="input_section">
+                              <label class="col-form-label">Start Date & Time</label>
+                              <div class="form-group bmd-form-group">
+                                 <input type="text" class="form-control" value="{{ $task->created_at ? $task->created_at->format('Y-m-d H:i') : '' }}" readonly disabled>
+                              </div>
+                           </div>
+                        </div>
+
+                     <!-- reminder (read-only): push reminder goes 10 min before due time (tasks:send-pending-today) -->
+                        <div class="col-md-4">
+                           <div class="input_section">
+                              <label class="col-form-label">Reminder Date & Time</label>
+                              <div class="form-group bmd-form-group">
+                                 <input type="text" id="reminder_datetime" class="form-control" value="{{ !empty($task['due_datetime']) ? \Carbon\Carbon::parse($task['due_datetime'])->subMinutes(10)->format('Y-m-d H:i') : '' }}" readonly disabled>
+                              </div>
+                           </div>
+                        </div>
 
                   </div>
                   <hr class="my-3">
@@ -932,6 +952,17 @@
 
 
 
+   </script>
+
+   <script>
+      // Keep "Reminder Date & Time" = due date - 10 min (when the reminder push goes out)
+      $(function () {
+         function updateReminder() {
+            var due = moment($('#datetime').val(), ['YYYY-MM-DD HH:mm:ss', 'YYYY-MM-DD HH:mm'], true);
+            $('#reminder_datetime').val(due.isValid() ? due.subtract(10, 'minutes').format('YYYY-MM-DD HH:mm') : '');
+         }
+         $('#datetime').on('dp.change change', updateReminder);
+      });
    </script>
 
    @include('tasks.partials.department-manage')
