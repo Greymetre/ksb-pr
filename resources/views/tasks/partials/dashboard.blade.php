@@ -1,95 +1,162 @@
-{{-- Task dashboard above the task list. Counts come from tasks.dashboard (same visibility and
-     Filters panel as the list). Clicking any count filters the list below.
-     Exposes window.TaskDash.state ({bucket, department_id, priority_id}) for the DataTable ajax. --}}
+{{-- Task overview above the task list. Counts come from tasks.dashboard (same visibility and
+     Filters panel as the list). Clicking any number filters the list below.
+     Exposes window.TaskDash.state ({bucket, department_id, priority_id}) for the DataTable ajax.
+     Built from divs (not <table>) so the theme's DataTable styling does not apply. --}}
 <style>
-   .td-dash { margin-bottom: 18px; }
-   .td-dash-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-   .td-dash-title { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fk-list-muted, #7d8fbf); display: flex; align-items: center; gap: 6px; }
-   .td-dash-title .material-icons { font-size: 18px; }
-   .td-dash-toggle { cursor: pointer; font-size: 12px; color: var(--fk-list-soft, #a9bce6); background: transparent; border: 1px solid var(--fk-list-border, rgba(120,160,255,.14)); border-radius: 8px; padding: 4px 10px; }
-   .td-dash-toggle:hover { color: #fff; }
+   .tdx { --tdx-border: var(--fk-list-border, rgba(120,160,255,.14)); --tdx-panel: var(--fk-list-panel, rgba(8,20,50,.58));
+          --tdx-head: var(--fk-list-heading, #fff); --tdx-cell: var(--fk-list-cell, #cbd9ff); --tdx-muted: var(--fk-list-muted, #7d8fbf);
+          --tdx-soft: var(--fk-list-soft, #a9bce6); --tdx-hover: rgba(127,140,170,.08); margin-bottom: 20px; }
+   .tdx *, .tdx *::before, .tdx *::after { box-sizing: border-box; }
 
-   .td-kpis { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
-   .td-kpi { cursor: pointer; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--fk-list-border, rgba(120,160,255,.14)); background: var(--fk-list-panel, rgba(8,20,50,.58)); border-top: 3px solid var(--td-c, #60a5fa); transition: transform .12s, box-shadow .12s; user-select: none; }
-   .td-kpi:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.25); }
-   .td-kpi.is-active { box-shadow: 0 0 0 2px var(--td-c, #60a5fa); }
-   .td-kpi-label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--fk-list-muted, #7d8fbf); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-   .td-kpi-label .material-icons { font-size: 16px; color: var(--td-c, #60a5fa); }
-   .td-kpi-value { font-size: 26px; font-weight: 700; margin-top: 6px; color: var(--fk-list-heading, #fff); line-height: 1.1; }
-   .td-kpi-note { font-size: 12px; margin-top: 3px; color: var(--fk-list-soft, #a9bce6); white-space: nowrap; }
+   /* header */
+   .tdx-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+   .tdx-title { font-size: 16px; font-weight: 600; color: var(--tdx-head); margin: 0; line-height: 1.2; }
+   .tdx-sub { font-size: 12px; color: var(--tdx-muted); margin-top: 3px; }
+   .tdx-btn { font-size: 12px; font-weight: 500; color: var(--tdx-soft); background: transparent; border: 1px solid var(--tdx-border); border-radius: 8px; padding: 6px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+   .tdx-btn:hover { color: var(--tdx-head); border-color: var(--fk-list-border-strong, rgba(90,130,220,.28)); }
+   .tdx-btn .material-icons { font-size: 16px; }
 
-   .td-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
-   .td-strip-label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--fk-list-muted, #7d8fbf); margin-right: 4px; }
-   .td-chip { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: 12px; color: var(--fk-list-cell, #cbd9ff); border: 1px solid var(--fk-list-border, rgba(120,160,255,.14)); background: var(--fk-list-panel, rgba(8,20,50,.58)); user-select: none; }
-   .td-chip b { color: #fff; }
-   .td-chip:hover, .td-chip.is-active { border-color: var(--td-c, #60a5fa); }
-   .td-chip.is-active { background: rgba(96,165,250,.15); }
-   .td-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--td-c, #60a5fa); }
+   /* KPI cards */
+   .tdx-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+   .tdx-kpi { position: relative; padding: 14px 16px 13px; border-radius: 12px; border: 1px solid var(--tdx-border); background: var(--tdx-panel); cursor: pointer; transition: border-color .15s, background .15s; user-select: none; min-width: 0; }
+   .tdx-kpi:hover { background: var(--tdx-hover); }
+   .tdx-kpi.is-active { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
+   .tdx-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+   .tdx-kpi-label { font-size: 12px; font-weight: 500; color: var(--tdx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+   .tdx-kpi-icon { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); }
+   .tdx-kpi-icon .material-icons { font-size: 17px; }
+   .tdx-kpi-value { font-size: 26px; font-weight: 700; color: var(--tdx-head); line-height: 1; margin-top: 8px; font-variant-numeric: tabular-nums; }
+   .tdx-kpi-note { font-size: 12px; color: var(--tdx-muted); margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+   .tdx-kpi-note b { color: var(--c); font-weight: 600; }
 
-   .td-panels { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; }
-   .td-panel { border-radius: 14px; border: 1px solid var(--fk-list-border, rgba(120,160,255,.14)); background: var(--fk-list-panel, rgba(8,20,50,.58)); overflow: hidden; }
-   .td-panel-title { padding: 12px 16px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fk-list-muted, #7d8fbf); border-bottom: 1px solid var(--fk-list-border, rgba(120,160,255,.14)); display: flex; align-items: center; gap: 6px; }
-   .td-panel-title .material-icons { font-size: 16px; }
-   .td-panel-scroll { overflow-x: auto; max-height: 330px; overflow-y: auto; }
-   body .td-dash table.td-table { width: 100% !important; margin: 0 !important; border-collapse: collapse !important; background: transparent !important; }
-   body .td-dash table.td-table th { position: sticky; top: 0; background: var(--fk-list-panel-solid, #0b1636) !important; color: var(--fk-list-head-text, #8798ca) !important; font-size: 10.5px !important; font-weight: 600 !important; letter-spacing: .07em; text-transform: uppercase; padding: 9px 12px !important; border: 0 !important; border-bottom: 1px solid var(--fk-list-border, rgba(120,160,255,.14)) !important; white-space: nowrap; text-align: right; }
-   body .td-dash table.td-table td { padding: 8px 12px !important; background: transparent !important; color: var(--fk-list-cell, #cbd9ff) !important; font-size: 13px !important; border: 0 !important; border-bottom: 1px solid var(--fk-list-border, rgba(120,160,255,.08)) !important; white-space: nowrap; text-align: right; height: auto !important; }
-   body .td-dash table.td-table th:first-child, body .td-dash table.td-table td:first-child { text-align: left; }
-   body .td-dash table.td-table tbody tr:hover td { background: var(--fk-list-row, rgba(13,28,64,.62)) !important; }
-   body .td-dash table.td-table tr.is-active td { background: rgba(96,165,250,.12) !important; }
-   .td-link { cursor: pointer; border-radius: 6px; padding: 2px 6px; }
-   .td-link:hover { background: rgba(255,255,255,.08); color: #fff; }
-   .td-zero { opacity: .35; }
-   .td-red { color: #f87171 !important; font-weight: 600; }
-   .td-bar { height: 6px; width: 70px; display: inline-block; background: rgba(255,255,255,.08); border-radius: 4px; overflow: hidden; vertical-align: middle; margin-left: 6px; }
-   .td-bar > span { display: block; height: 100%; background: #34d399; }
+   /* panels */
+   .tdx-row { display: grid; gap: 12px; margin-bottom: 12px; }
+   .tdx-row.is-2-1 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+   .tdx-row.is-3-2 { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); margin-bottom: 0; }
+   .tdx-panel { border-radius: 12px; border: 1px solid var(--tdx-border); background: var(--tdx-panel); min-width: 0; display: flex; flex-direction: column; }
+   .tdx-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 13px 16px 11px; }
+   .tdx-panel-title { font-size: 13px; font-weight: 600; color: var(--tdx-head); }
+   .tdx-panel-meta { font-size: 12px; color: var(--tdx-muted); }
+   .tdx-panel-body { padding: 0 16px 14px; }
 
-   .td-active-filters { display: none; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 12px; font-size: 12px; color: var(--fk-list-soft, #a9bce6); }
-   .td-active-filters.is-shown { display: flex; }
-   .td-filter-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px; background: rgba(96,165,250,.15); border: 1px solid rgba(96,165,250,.4); color: #fff; }
-   .td-filter-tag i { cursor: pointer; font-size: 15px; opacity: .8; }
-   .td-filter-tag i:hover { opacity: 1; }
-   .td-clear { cursor: pointer; text-decoration: underline; }
-   .td-empty { padding: 24px 16px; text-align: center; color: var(--fk-list-muted, #7d8fbf); font-size: 13px; }
+   /* status breakdown */
+   .tdx-stack { display: flex; height: 10px; border-radius: 6px; overflow: hidden; background: var(--tdx-hover); gap: 2px; margin: 2px 0 14px; }
+   .tdx-stack > span { cursor: pointer; background: var(--c); min-width: 3px; transition: opacity .15s; }
+   .tdx-stack > span:hover { opacity: .8; }
+   .tdx-legend { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 12px; }
+   .tdx-legend-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; font-size: 12.5px; color: var(--tdx-cell); min-width: 0; }
+   .tdx-legend-item:hover { background: var(--tdx-hover); }
+   .tdx-legend-item.is-active { background: color-mix(in srgb, var(--c) 14%, transparent); }
+   .tdx-legend-item .tdx-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+   .tdx-legend-item b { color: var(--tdx-head); font-weight: 600; font-variant-numeric: tabular-nums; }
+   .tdx-legend-item small { color: var(--tdx-muted); font-size: 11px; width: 34px; text-align: right; }
+   .tdx-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
 
-   @media (max-width: 1399px) { .td-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-   @media (max-width: 991px) { .td-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .td-panels { grid-template-columns: 1fr; } }
+   /* priority bars */
+   .tdx-bars { display: flex; flex-direction: column; gap: 4px; }
+   .tdx-bar-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+   .tdx-bar-row:hover { background: var(--tdx-hover); }
+   .tdx-bar-row.is-active { background: color-mix(in srgb, #60a5fa 14%, transparent); }
+   .tdx-bar-name { font-size: 12.5px; color: var(--tdx-cell); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+   .tdx-bar-val { font-size: 12.5px; color: var(--tdx-head); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+   .tdx-bar-val .tdx-od { margin-left: 6px; }
+   .tdx-track { grid-column: 1 / -1; height: 6px; border-radius: 4px; background: var(--tdx-hover); overflow: hidden; display: flex; }
+   .tdx-track > span { height: 100%; }
+
+   /* grid lists (department / team) */
+   .tdx-list { max-height: 320px; overflow-y: auto; overflow-x: hidden; }
+   .tdx-grid { display: grid; align-items: center; column-gap: 8px; }
+   .tdx-list-head { padding: 0 16px 8px; border-bottom: 1px solid var(--tdx-border); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--tdx-muted); }
+   .tdx-list-row { padding: 9px 16px; border-bottom: 1px solid var(--tdx-border); font-size: 13px; color: var(--tdx-cell); }
+   .tdx-list-row:last-child { border-bottom: 0; }
+   .tdx-list-row:hover { background: var(--tdx-hover); }
+   .tdx-list-row.is-active { background: color-mix(in srgb, #60a5fa 12%, transparent); }
+   .tdx-num { text-align: right; font-variant-numeric: tabular-nums; }
+   .tdx-dept { grid-template-columns: minmax(0, 1.7fr) repeat(5, minmax(44px, .55fr)) minmax(96px, 1.1fr); }
+   .tdx-team { grid-template-columns: minmax(0, 2fr) repeat(4, minmax(44px, .6fr)); }
+   .tdx-name-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+   .tdx-name-cell span.tdx-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+   .tdx-avatar { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 10.5px; font-weight: 700; color: #fff; background: var(--c); }
+   .tdx-link { cursor: pointer; border-radius: 5px; padding: 2px 5px; margin: -2px -5px; }
+   .tdx-link:hover { background: var(--tdx-hover); color: var(--tdx-head); text-decoration: underline; }
+   .tdx-zero { color: var(--tdx-muted); opacity: .5; }
+   .tdx-od { display: inline-block; min-width: 22px; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 600; text-align: center; color: #ef4444; background: rgba(239, 68, 68, .14); }
+   .tdx-progress { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+   .tdx-progress .tdx-track { width: 56px; height: 5px; grid-column: auto; }
+   .tdx-progress small { font-size: 12px; color: var(--tdx-soft); width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+   .tdx-empty { padding: 28px 16px; text-align: center; color: var(--tdx-muted); font-size: 13px; }
+
+   /* active filters */
+   .tdx-filters { display: none; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 12px; color: var(--fk-list-muted, #7d8fbf); }
+   .tdx-filters.is-shown { display: flex; }
+   .tdx-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; border: 1px solid var(--fk-list-count-border, rgba(34,211,238,.38)); background: var(--fk-list-count-bg, rgba(34,211,238,.09)); color: var(--fk-list-heading, #fff); }
+   .tdx-tag i { cursor: pointer; font-size: 15px; opacity: .7; border-radius: 50%; }
+   .tdx-tag i:hover { opacity: 1; background: rgba(127,140,170,.2); }
+   .tdx-clear { cursor: pointer; color: var(--fk-list-accent, #22d3ee); margin-left: 4px; }
+   .tdx-clear:hover { text-decoration: underline; }
+
+   .tdx-skel { height: 96px; border-radius: 12px; background: linear-gradient(90deg, var(--tdx-hover), rgba(127,140,170,.16), var(--tdx-hover)); background-size: 200% 100%; animation: tdx-shine 1.2s infinite; }
+   @keyframes tdx-shine { to { background-position: -200% 0; } }
+
+   @media (max-width: 1399px) { .tdx-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tdx-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+   @media (max-width: 991px) { .tdx-row.is-2-1, .tdx-row.is-3-2 { grid-template-columns: 1fr; } }
+   @media (max-width: 575px) { .tdx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tdx-dept { grid-template-columns: minmax(0, 1.5fr) repeat(5, minmax(36px, .5fr)); } .tdx-dept > :last-child { display: none; } }
 </style>
 
-<div class="td-dash" id="taskDashboard">
-   <div class="td-dash-head">
-      <div class="td-dash-title"><span class="material-icons">insights</span>Task Dashboard</div>
-      <button type="button" class="td-dash-toggle" id="tdToggle">Hide</button>
+<div class="tdx" id="taskDashboard">
+   <div class="tdx-head">
+      <div>
+         <h5 class="tdx-title">Task Overview</h5>
+         <div class="tdx-sub">Click any number to filter the task list below</div>
+      </div>
+      <button type="button" class="tdx-btn" id="tdToggle"><span class="material-icons">expand_less</span><span>Hide</span></button>
    </div>
 
    <div id="tdBody">
-      <div class="td-kpis" id="tdKpis"></div>
+      <div class="tdx-kpis" id="tdKpis">
+         @for($i = 0; $i < 6; $i++)<div class="tdx-skel"></div>@endfor
+      </div>
 
-      <div class="td-strip" id="tdStatuses"></div>
-      <div class="td-strip" id="tdPriorities"></div>
-
-      <div class="td-panels">
-         <div class="td-panel">
-            <div class="td-panel-title"><span class="material-icons">apartment</span>Department-wise</div>
-            <div class="td-panel-scroll"><table class="td-table" id="tdDepartments"></table></div>
+      <div class="tdx-row is-2-1">
+         <div class="tdx-panel">
+            <div class="tdx-panel-head"><span class="tdx-panel-title">Status breakdown</span><span class="tdx-panel-meta" id="tdStatusMeta"></span></div>
+            <div class="tdx-panel-body" id="tdStatuses"></div>
          </div>
-         <div class="td-panel">
-            <div class="td-panel-title"><span class="material-icons">groups</span>Team workload (top 10 by open tasks)</div>
-            <div class="td-panel-scroll"><table class="td-table" id="tdUsers"></table></div>
+         <div class="tdx-panel">
+            <div class="tdx-panel-head"><span class="tdx-panel-title">Open tasks by priority</span><span class="tdx-panel-meta">red = overdue</span></div>
+            <div class="tdx-panel-body" id="tdPriorities"></div>
+         </div>
+      </div>
+
+      <div class="tdx-row is-3-2">
+         <div class="tdx-panel">
+            <div class="tdx-panel-head"><span class="tdx-panel-title">Department-wise</span><span class="tdx-panel-meta" id="tdDeptMeta"></span></div>
+            <div class="tdx-grid tdx-dept tdx-list-head">
+               <span>Department</span><span class="tdx-num">Total</span><span class="tdx-num">Open</span><span class="tdx-num">Overdue</span><span class="tdx-num">Approval</span><span class="tdx-num">Done</span><span class="tdx-num">Completion</span>
+            </div>
+            <div class="tdx-list" id="tdDepartments"></div>
+         </div>
+         <div class="tdx-panel">
+            <div class="tdx-panel-head"><span class="tdx-panel-title">Team workload</span><span class="tdx-panel-meta">top 10 by open tasks</span></div>
+            <div class="tdx-grid tdx-team tdx-list-head">
+               <span>Assigned to</span><span class="tdx-num">Open</span><span class="tdx-num">Overdue</span><span class="tdx-num">Approval</span><span class="tdx-num">Done</span>
+            </div>
+            <div class="tdx-list" id="tdUsers"></div>
          </div>
       </div>
    </div>
 </div>
 
-<div class="td-active-filters" id="tdActiveFilters"></div>
+<div class="tdx-filters" id="tdActiveFilters"></div>
 
 <script>
 (function () {
    var COLORS = {
-      'Total': '#60a5fa', 'Open': '#60a5fa', 'Overdue': '#f87171', 'Due Today': '#f59e0b',
-      'New': '#38bdf8', 'Assigned': '#60a5fa', 'In Progress': '#22d3ee', 'On Hold': '#fbbf24',
-      'Pending Approval': '#a78bfa', 'Completed': '#34d399', 'Cancelled': '#94a3b8'
+      'Total': '#3b82f6', 'Open': '#0ea5e9', 'Overdue': '#ef4444', 'Due Today': '#f59e0b',
+      'New': '#64748b', 'Assigned': '#3b82f6', 'In Progress': '#06b6d4', 'On Hold': '#f59e0b',
+      'Pending Approval': '#8b5cf6', 'Completed': '#10b981', 'Cancelled': '#94a3b8'
    };
+   var AVATAR = ['#3b82f6', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#6366f1', '#14b8a6'];
    var BUCKET_LABELS = { open: 'Open', overdue: 'Overdue', today: 'Due Today' };
 
    // Filters the dashboard adds on top of the Filters panel. Status lives in the panel's #status.
@@ -97,13 +164,24 @@
    var names = { department: {}, priority: {} };
    window.TaskDash = { state: state };
 
-   function esc(s) { return $('<div>').text(s == null ? '' : String(s)).html(); }
+   function esc(s) {
+      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+   }
    function num(n) { return Number(n || 0).toLocaleString('en-IN'); }
+   function attr(obj) { return esc(JSON.stringify(obj)); }
+   function pct(part, whole) { return whole > 0 ? Math.round(part * 100 / whole) : 0; }
+   function titleCase(s) { return String(s || '').replace(/\S+/g, function (w) { return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); }); }
+   function initials(s) { var p = String(s || '').trim().split(/\s+/); return ((p[0] || '').charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase(); }
+   function avatarColor(id) { return AVATAR[Math.abs(parseInt(id, 10) || 0) % AVATAR.length]; }
 
    function currentStatus() { return $('#status').val() || ''; }
    function setStatus(v) {
       $('#status').val(v || '');
       if ($.fn.selectpicker && $('#status').data('selectpicker')) $('#status').selectpicker('refresh');
+   }
+   function scrollToList() {
+      var $f = $('#tdActiveFilters');
+      if ($f.is(':visible')) $('html, body').animate({ scrollTop: $f.offset().top - 90 }, 250);
    }
 
    function applyFilters(next) {
@@ -114,112 +192,125 @@
       if ('priority_id' in next) state.priority_id = next.priority_id || '';
       refreshActive();
       if (window.oTable) oTable.draw();
-      var tbl = document.getElementById('gettasks');
-      if (tbl) $('html, body').animate({ scrollTop: $('#tdActiveFilters').offset().top - 90 }, 250);
+      scrollToList();
    }
 
    // ---------- rendering ----------
-   function kpi(label, icon, value, note, filter, active) {
-      return '<div class="td-kpi' + (active ? ' is-active' : '') + '" style="--td-c:' + COLORS[label] + '" data-filter=\'' + JSON.stringify(filter) + '\'>' +
-         '<div class="td-kpi-label"><span class="material-icons">' + icon + '</span>' + label + '</div>' +
-         '<div class="td-kpi-value">' + num(value) + '</div>' +
-         '<div class="td-kpi-note">' + note + '</div></div>';
+   function kpi(label, icon, value, note, filter) {
+      return '<div class="tdx-kpi" style="--c:' + COLORS[label] + '" data-filter="' + attr(filter) + '">' +
+         '<div class="tdx-kpi-top"><span class="tdx-kpi-label">' + label + '</span>' +
+         '<span class="tdx-kpi-icon"><span class="material-icons">' + icon + '</span></span></div>' +
+         '<div class="tdx-kpi-value">' + num(value) + '</div>' +
+         '<div class="tdx-kpi-note">' + note + '</div></div>';
+   }
+
+   function numCell(value, filter, overdue) {
+      if (!value) return '<span class="tdx-num tdx-zero">–</span>';
+      var inner = overdue ? '<span class="tdx-od">' + num(value) + '</span>' : num(value);
+      return '<span class="tdx-num"><span class="tdx-link" data-filter="' + attr(filter) + '">' + inner + '</span></span>';
    }
 
    function render(data) {
-      var t = data.totals, st = currentStatus();
-      var doneBase = t.total - t.cancelled;
-      var donePct = doneBase > 0 ? Math.round(t.completed * 100 / doneBase) : 0;
+      var t = data.totals;
+      var closedBase = t.total - t.cancelled;
 
       $('#tdKpis').html(
-         kpi('Total', 'assignment', t.total, 'all visible tasks', { status: '', bucket: '' }, !st && !state.bucket) +
-         kpi('Open', 'pending_actions', t.open, num(t.in_progress) + ' in progress', { bucket: 'open' }, state.bucket === 'open') +
-         kpi('Overdue', 'warning', t.overdue, 'past due, not done', { bucket: 'overdue' }, state.bucket === 'overdue') +
-         kpi('Due Today', 'today', t.today, 'open, due today', { bucket: 'today' }, state.bucket === 'today') +
-         kpi('Pending Approval', 'fact_check', t.pending_approval, 'waiting for approval', { status: 'Pending Approval' }, st === 'Pending Approval') +
-         kpi('Completed', 'task_alt', t.completed, donePct + '% completion', { status: 'Completed' }, st === 'Completed') +
-         kpi('Cancelled', 'cancel', t.cancelled, 'closed without work', { status: 'Cancelled' }, st === 'Cancelled')
+         kpi('Total', 'assignment', t.total, 'All tasks you can see', { status: '', bucket: '' }) +
+         kpi('Open', 'pending_actions', t.open, '<b>' + num(t.in_progress) + '</b> in progress · ' + num(t.on_hold) + ' on hold', { bucket: 'open' }) +
+         kpi('Overdue', 'error_outline', t.overdue, t.open ? '<b>' + pct(t.overdue, t.open) + '%</b> of open tasks' : 'Nothing open', { bucket: 'overdue' }) +
+         kpi('Due Today', 'event', t.today, 'Open, due today', { bucket: 'today' }) +
+         kpi('Pending Approval', 'fact_check', t.pending_approval, 'Waiting for sign-off', { status: 'Pending Approval' }) +
+         kpi('Completed', 'task_alt', t.completed, '<b>' + pct(t.completed, closedBase) + '%</b> completion rate', { status: 'Completed' })
       );
 
-      $('#tdStatuses').html('<span class="td-strip-label">By status</span>' + data.statuses.map(function (s) {
-         return '<span class="td-chip' + (st === s.name ? ' is-active' : '') + '" style="--td-c:' + COLORS[s.name] + '" data-filter=\'' + JSON.stringify({ status: s.name }) + '\'>' +
-            '<span class="td-dot"></span>' + esc(s.name) + ' <b>' + num(s.count) + '</b></span>';
-      }).join(''));
+      // Status breakdown: one stacked bar + legend
+      $('#tdStatusMeta').text(num(t.total) + ' tasks');
+      var stack = data.statuses.filter(function (s) { return s.count > 0; }).map(function (s) {
+         return '<span style="--c:' + COLORS[s.name] + ';flex:' + s.count + '" title="' + esc(s.name + ': ' + s.count) + '" data-filter="' + attr({ status: s.name }) + '"></span>';
+      }).join('');
+      var legend = data.statuses.map(function (s) {
+         return '<div class="tdx-legend-item" style="--c:' + COLORS[s.name] + '" data-filter="' + attr({ status: s.name }) + '" data-status="' + esc(s.name) + '">' +
+            '<span class="tdx-dot"></span><span class="tdx-name">' + esc(s.name) + '</span><b>' + num(s.count) + '</b><small>' + pct(s.count, t.total) + '%</small></div>';
+      }).join('');
+      $('#tdStatuses').html('<div class="tdx-stack">' + stack + '</div><div class="tdx-legend">' + legend + '</div>');
 
+      // Open by priority
       names.priority = {};
-      $('#tdPriorities').html(data.priorities.length ? '<span class="td-strip-label">Open by priority</span>' + data.priorities.map(function (p) {
+      var maxOpen = Math.max.apply(null, data.priorities.map(function (p) { return p.open; }).concat([1]));
+      var prioRows = data.priorities.filter(function (p) { return p.open > 0; }).map(function (p) {
          names.priority[p.id] = p.name;
-         return '<span class="td-chip' + (String(state.priority_id) === String(p.id) ? ' is-active' : '') + '" data-filter=\'' + JSON.stringify({ priority_id: String(p.id), bucket: 'open' }) + '\'>' +
-            esc(p.name) + ' <b>' + num(p.open) + '</b>' + (p.overdue ? ' <span class="td-red">(' + num(p.overdue) + ' overdue)</span>' : '') + '</span>';
-      }).join('') : '');
+         var onTime = p.open - p.overdue;
+         return '<div class="tdx-bar-row" data-filter="' + attr({ priority_id: String(p.id), bucket: 'open' }) + '" data-priority="' + esc(p.id) + '">' +
+            '<span class="tdx-bar-name">' + esc(p.name) + '</span>' +
+            '<span class="tdx-bar-val">' + num(p.open) + (p.overdue ? '<span class="tdx-od">' + num(p.overdue) + '</span>' : '') + '</span>' +
+            '<span class="tdx-track"><span style="width:' + pct(onTime, maxOpen) + '%;background:#3b82f6"></span><span style="width:' + pct(p.overdue, maxOpen) + '%;background:#ef4444"></span></span></div>';
+      }).join('');
+      data.priorities.forEach(function (p) { names.priority[p.id] = p.name; });
+      $('#tdPriorities').html(prioRows ? '<div class="tdx-bars">' + prioRows + '</div>' : '<div class="tdx-empty">No open tasks</div>');
 
       // Department-wise
       names.department = {};
-      var cell = function (value, filter, cls) {
-         if (!value) return '<td><span class="td-zero">0</span></td>';
-         return '<td><span class="td-link ' + (cls || '') + '" data-filter=\'' + JSON.stringify(filter) + '\'>' + num(value) + '</span></td>';
-      };
+      $('#tdDeptMeta').text(data.departments.length + ' department' + (data.departments.length === 1 ? '' : 's'));
       var deptRows = data.departments.map(function (d) {
          names.department[d.id] = d.name;
-         var id = String(d.id), base = d.total - d.cancelled;
-         var pct = base > 0 ? Math.round(d.completed * 100 / base) : 0;
-         return '<tr class="' + (String(state.department_id) === id ? 'is-active' : '') + '">' +
-            '<td><span class="td-link" data-filter=\'' + JSON.stringify({ department_id: id, status: '', bucket: '' }) + '\'>' + esc(d.name) + '</span></td>' +
-            cell(d.total, { department_id: id, status: '', bucket: '' }) +
-            cell(d.open, { department_id: id, bucket: 'open' }) +
-            cell(d.overdue, { department_id: id, bucket: 'overdue' }, 'td-red') +
-            cell(d.pending_approval, { department_id: id, status: 'Pending Approval' }) +
-            cell(d.completed, { department_id: id, status: 'Completed' }) +
-            '<td>' + pct + '%<span class="td-bar"><span style="width:' + pct + '%"></span></span></td></tr>';
+         var id = String(d.id), done = pct(d.completed, d.total - d.cancelled);
+         return '<div class="tdx-grid tdx-dept tdx-list-row" data-dept="' + esc(id) + '">' +
+            '<span class="tdx-name-cell"><span class="tdx-link tdx-label" data-filter="' + attr({ department_id: id, status: '', bucket: '' }) + '">' + esc(d.name) + '</span></span>' +
+            numCell(d.total, { department_id: id, status: '', bucket: '' }) +
+            numCell(d.open, { department_id: id, bucket: 'open' }) +
+            numCell(d.overdue, { department_id: id, bucket: 'overdue' }, true) +
+            numCell(d.pending_approval, { department_id: id, status: 'Pending Approval' }) +
+            numCell(d.completed, { department_id: id, status: 'Completed' }) +
+            '<span class="tdx-progress"><span class="tdx-track"><span style="width:' + done + '%;background:#10b981"></span></span><small>' + done + '%</small></span></div>';
       }).join('');
-      $('#tdDepartments').html(deptRows
-         ? '<thead><tr><th>Department</th><th>Total</th><th>Open</th><th>Overdue</th><th>Approval</th><th>Completed</th><th>Done</th></tr></thead><tbody>' + deptRows + '</tbody>'
-         : '<tbody><tr><td class="td-empty">No tasks</td></tr></tbody>');
+      $('#tdDepartments').html(deptRows || '<div class="tdx-empty">No tasks yet</div>');
 
       // Team workload
       var userRows = data.users.map(function (u) {
          var f = { user_id: String(u.id) };
-         return '<tr class="' + ($('#user_id').val() === String(u.id) ? 'is-active' : '') + '">' +
-            '<td><span class="td-link" data-user=\'' + JSON.stringify($.extend({ status: '', bucket: '' }, f)) + '\'>' + esc(u.name) + '</span></td>' +
+         return '<div class="tdx-grid tdx-team tdx-list-row" data-user-row="' + u.id + '">' +
+            '<span class="tdx-name-cell"><span class="tdx-avatar" style="--c:' + avatarColor(u.id) + '">' + esc(initials(u.name)) + '</span>' +
+            '<span class="tdx-link tdx-label" data-user="' + attr($.extend({ status: '', bucket: '' }, f)) + '">' + esc(titleCase(u.name)) + '</span></span>' +
             userCell(u.open, $.extend({ bucket: 'open' }, f)) +
-            userCell(u.overdue, $.extend({ bucket: 'overdue' }, f), 'td-red') +
+            userCell(u.overdue, $.extend({ bucket: 'overdue' }, f), true) +
             userCell(u.pending_approval, $.extend({ status: 'Pending Approval' }, f)) +
-            userCell(u.completed, $.extend({ status: 'Completed' }, f)) + '</tr>';
+            userCell(u.completed, $.extend({ status: 'Completed' }, f)) + '</div>';
       }).join('');
-      $('#tdUsers').html(userRows
-         ? '<thead><tr><th>Assigned to</th><th>Open</th><th>Overdue</th><th>Approval</th><th>Completed</th></tr></thead><tbody>' + userRows + '</tbody>'
-         : '<tbody><tr><td class="td-empty">No assigned tasks</td></tr></tbody>');
+      $('#tdUsers').html(userRows || '<div class="tdx-empty">No assigned tasks</div>');
 
       refreshActive();
       if (window.oTable) oTable.columns.adjust();
    }
 
-   function userCell(value, filter, cls) {
-      if (!value) return '<td><span class="td-zero">0</span></td>';
-      return '<td><span class="td-link ' + (cls || '') + '" data-user=\'' + JSON.stringify(filter) + '\'>' + num(value) + '</span></td>';
+   function userCell(value, filter, overdue) {
+      if (!value) return '<span class="tdx-num tdx-zero">–</span>';
+      var inner = overdue ? '<span class="tdx-od">' + num(value) + '</span>' : num(value);
+      return '<span class="tdx-num"><span class="tdx-link" data-user="' + attr(filter) + '">' + inner + '</span></span>';
    }
 
    function refreshActive() {
-      var tags = [], st = currentStatus();
+      var tags = [], st = currentStatus(), user = $('#user_id').val() || '';
       if (state.department_id) tags.push(['department_id', 'Department: ' + (names.department[state.department_id] || state.department_id)]);
       if (state.priority_id) tags.push(['priority_id', 'Priority: ' + (names.priority[state.priority_id] || state.priority_id)]);
       if (state.bucket) tags.push(['bucket', BUCKET_LABELS[state.bucket]]);
       if (st) tags.push(['status', 'Status: ' + st]);
-      if ($('#user_id').val()) tags.push(['user_id', 'Assigned to: ' + $('#user_id option:selected').text()]);
+      if (user) tags.push(['user_id', 'Assigned to: ' + $.trim($('#user_id option:selected').text())]);
 
       $('#tdActiveFilters').toggleClass('is-shown', tags.length > 0).html(tags.length
-         ? 'Showing: ' + tags.map(function (t) { return '<span class="td-filter-tag">' + esc(t[1]) + ' <i class="material-icons" data-clear="' + t[0] + '">close</i></span>'; }).join('') +
-           ' <span class="td-clear" data-clear="all">Clear all</span>'
+         ? '<span>Filtered by</span>' + tags.map(function (t) { return '<span class="tdx-tag">' + esc(t[1]) + '<i class="material-icons" data-clear="' + t[0] + '" title="Remove">close</i></span>'; }).join('') +
+           '<span class="tdx-clear" data-clear="all">Clear all</span>'
          : '');
 
-      // Highlight the matching cards / chips / rows without refetching.
-      $('#tdKpis .td-kpi').each(function () {
+      // Highlight what is currently applied.
+      $('#tdKpis .tdx-kpi').each(function () {
          var f = $(this).data('filter');
          var on = f.bucket ? state.bucket === f.bucket : (f.status ? st === f.status : (!st && !state.bucket));
          $(this).toggleClass('is-active', on);
       });
-      $('#tdStatuses .td-chip').each(function () { $(this).toggleClass('is-active', $(this).data('filter').status === st); });
-      $('#tdPriorities .td-chip').each(function () { $(this).toggleClass('is-active', $(this).data('filter').priority_id === String(state.priority_id)); });
+      $('#tdStatuses .tdx-legend-item').each(function () { $(this).toggleClass('is-active', $(this).data('status') === st); });
+      $('#tdPriorities .tdx-bar-row').each(function () { $(this).toggleClass('is-active', String($(this).data('priority')) === String(state.priority_id)); });
+      $('#tdDepartments .tdx-list-row').each(function () { $(this).toggleClass('is-active', String($(this).data('dept')) === String(state.department_id)); });
+      $('#tdUsers .tdx-list-row').each(function () { $(this).toggleClass('is-active', String($(this).data('user-row')) === String(user)); });
    }
 
    // ---------- data ----------
@@ -231,7 +322,7 @@
          start_date: $('#start_date').val(),
          end_date: $('#end_date').val()
       }).done(render).fail(function (x) {
-         if (x.statusText !== 'abort') $('#tdKpis').html('<div class="td-empty">Could not load the dashboard.</div>');
+         if (x.statusText !== 'abort') $('#tdKpis').html('<div class="tdx-empty" style="grid-column:1/-1">Could not load the task overview. Please refresh the page.</div>');
       });
    }
 
@@ -239,46 +330,49 @@
       load();
       // The Filters panel changes the counts (assigned user, date range).
       $('#user_id, #start_date, #end_date').on('change', load);
+      $('#user_id').on('change', refreshActive);
       $('#status').on('change', function () { if (currentStatus()) state.bucket = ''; refreshActive(); });
 
-      $('#taskDashboard').on('click', '[data-filter]', function () {
+      $('#taskDashboard').on('click', '[data-filter]', function (e) {
+         e.stopPropagation();
          applyFilters($(this).data('filter'));
       });
       // Team workload: pick the user in the Filters panel (its change handler redraws the list).
-      $('#taskDashboard').on('click', '[data-user]', function () {
+      $('#taskDashboard').on('click', '[data-user]', function (e) {
+         e.stopPropagation();
          var f = $(this).data('user');
          if ('status' in f) setStatus(f.status);
-         state.bucket = f.bucket || '';
-         if (f.status) state.bucket = '';
+         state.bucket = f.status ? '' : (f.bucket || '');
          $('#user_id').val(f.user_id).trigger('change');
          refreshActive();
-         $('html, body').animate({ scrollTop: $('#tdActiveFilters').offset().top - 90 }, 250);
+         scrollToList();
       });
       $('#tdActiveFilters').on('click', '[data-clear]', function () {
          var what = $(this).data('clear');
+         var userChanged = false;
          if (what === 'all') {
             state.bucket = state.department_id = state.priority_id = '';
             setStatus('');
-            if ($('#user_id').val()) { $('#user_id').val('').trigger('change'); }
+            if ($('#user_id').val()) { $('#user_id').val('').trigger('change'); userChanged = true; }
          } else if (what === 'user_id') {
-            $('#user_id').val('').trigger('change');
+            $('#user_id').val('').trigger('change'); userChanged = true;
          } else if (what === 'status') {
             setStatus('');
          } else {
             state[what] = '';
          }
          refreshActive();
-         if (window.oTable) oTable.draw();
+         if (!userChanged && window.oTable) oTable.draw();
       });
 
-      var hidden = localStorage.getItem('taskDashHidden') === '1';
       function setHidden(h) {
          $('#tdBody').toggle(!h);
-         $('#tdToggle').text(h ? 'Show' : 'Hide');
+         $('#tdToggle .material-icons').text(h ? 'expand_more' : 'expand_less');
+         $('#tdToggle span:last').text(h ? 'Show overview' : 'Hide');
          localStorage.setItem('taskDashHidden', h ? '1' : '0');
          if (window.oTable) setTimeout(function () { oTable.columns.adjust(); }, 50);
       }
-      setHidden(hidden);
+      setHidden(localStorage.getItem('taskDashHidden') === '1');
       $('#tdToggle').on('click', function () { setHidden($('#tdBody').is(':visible')); });
    });
 })();
