@@ -59,6 +59,91 @@ class TasksController extends Controller
     }
 
     /**
+     * Counts for the dashboard above the task list (JSON). Uses the same visibility and
+     * Filters panel (assigned user, date range) as the list; every count links to a list filter.
+     */
+    public function dashboard(Request $request)
+    {
+        $base = TasksDataTable::visibleTasks($request);
+        $now = now();
+        $active = TaskStatus::ACTIVE;
+        $in = implode(',', array_fill(0, count($active), '?'));
+
+        // Same column set for the totals, departments and priorities.
+        $sums = "COUNT(*) AS total,
+            SUM(task_status IN ($in)) AS open,
+            SUM(task_status IN ($in) AND due_datetime < ?) AS overdue,
+            SUM(task_status IN ($in) AND DATE(due_datetime) = ?) AS today,
+            SUM(task_status = ?) AS in_progress,
+            SUM(task_status = ?) AS on_hold,
+            SUM(task_status = ?) AS pending_approval,
+            SUM(task_status = ?) AS completed,
+            SUM(task_status = ?) AS cancelled";
+        $bindings = array_merge($active, $active, [$now], $active, [$now->toDateString()], [
+            TaskStatus::IN_PROGRESS, TaskStatus::ON_HOLD, TaskStatus::PENDING_APPROVAL,
+            TaskStatus::COMPLETED, TaskStatus::CANCELLED,
+        ]);
+        $toInts = fn ($row) => array_map('intval', (array) $row);
+
+        $totals = $toInts((clone $base)->toBase()->selectRaw($sums, $bindings)->first());
+
+        $statusCounts = (clone $base)->toBase()
+            ->selectRaw('task_status, COUNT(*) AS total')
+            ->groupBy('task_status')
+            ->pluck('total', 'task_status');
+        $statuses = array_map(fn ($status) => [
+            'name' => $status,
+            'count' => (int) ($statusCounts[$status] ?? 0),
+        ], TaskStatus::ALL);
+
+        $departmentNames = TaskDepartment::pluck('name', 'id');
+        $departments = (clone $base)->toBase()
+            ->selectRaw('task_department_id, ' . $sums, $bindings)
+            ->groupBy('task_department_id')
+            ->get()
+            ->map(function ($row) use ($departmentNames, $toInts) {
+                $id = $row->task_department_id;
+                unset($row->task_department_id);
+                return ['id' => $id ?? 'none', 'name' => $departmentNames[$id] ?? 'No Department'] + $toInts($row);
+            })
+            ->sortByDesc('open')->values();
+
+        $priorityNames = TaskPriority::pluck('name', 'id');
+        $priorities = (clone $base)->toBase()
+            ->selectRaw('task_priority_id, ' . $sums, $bindings)
+            ->groupBy('task_priority_id')
+            ->get()
+            ->map(function ($row) use ($priorityNames, $toInts) {
+                $id = $row->task_priority_id;
+                unset($row->task_priority_id);
+                return ['id' => $id ?? 'none', 'name' => $priorityNames[$id] ?? 'No Priority'] + $toInts($row);
+            })
+            ->sortByDesc('open')->values();
+
+        // Assigned-user workload: a task with two assignees counts for both.
+        $userSums = str_replace(['task_status', 'due_datetime'], ['tasks.task_status', 'tasks.due_datetime'], $sums);
+        $users = TaskAssignment::query()->toBase()
+            ->join('tasks', 'tasks.id', '=', 'task_assignments.task_id')
+            ->join('users', 'users.id', '=', 'task_assignments.user_id')
+            ->whereIn('tasks.id', (clone $base)->select('tasks.id')->toBase())
+            ->selectRaw('task_assignments.user_id, users.name, ' . $userSums, $bindings)
+            ->groupBy('task_assignments.user_id', 'users.name')
+            ->orderByRaw('open DESC')
+            ->limit(10)
+            ->get()
+            ->map(fn ($row) => ['id' => (int) $row->user_id, 'name' => $row->name]
+                + $toInts(collect((array) $row)->except(['user_id', 'name'])->all()));
+
+        return response()->json([
+            'totals' => $totals,
+            'statuses' => $statuses,
+            'departments' => $departments,
+            'priorities' => $priorities,
+            'users' => $users,
+        ]);
+    }
+
+    /**
      * Show the form for creating a new resource.
      *
      * @return \Illuminate\Http\Response

@@ -103,6 +103,7 @@
           </span>
         </div>
         @endif
+          @include('tasks.partials.dashboard')
           <div class="table-responsive">
             <table id="gettasks" class="table table-striped- table-bordered table-hover table-checkable responsive no-wrap">
                 <thead class="text-rose">
@@ -176,7 +177,11 @@ $(document).ready(function() {
             d.user_id = $('#user_id').val(),
               d.start_date = $('#start_date').val(),
               d.end_date = $('#end_date').val(),
-              d.status = $('#status').val()
+              d.status = $('#status').val(),
+              // set by the dashboard cards above the list
+              d.department_id = window.TaskDash ? TaskDash.state.department_id : '',
+              d.priority_id = window.TaskDash ? TaskDash.state.priority_id : '',
+              d.bucket = window.TaskDash ? TaskDash.state.bucket : ''
           }
         },
         "columns": [

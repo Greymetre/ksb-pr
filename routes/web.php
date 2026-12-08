@@ -804,6 +804,7 @@ Route::get('beats-global-schedule-form', [BeatController::class, 'globalSchedule
     Route::post('notes-active', [NotesController::class, 'active'])->name('notes.active');
     Route::any('notes-download', [NotesController::class, 'download'])->name('notes.download');
     //Tasks
+    Route::get('tasks-dashboard', [TasksController::class, 'dashboard'])->name('tasks.dashboard');
     Route::resource('tasks', TasksController::class);
     Route::any('tasks-download', [TasksController::class, 'download'])->name('tasks.download');
     Route::any('tasks-template', [TasksController::class, 'template'])->name('tasks.template');

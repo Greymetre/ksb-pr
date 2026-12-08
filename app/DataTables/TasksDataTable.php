@@ -5,6 +5,7 @@ namespace App\DataTables;
 use App\Models\Tasks;
 use App\Models\TaskAssignment;
 use App\Models\TaskComment;
+use App\Support\TaskStatus;
 use Yajra\DataTables\Html\Button;
 use Yajra\DataTables\Html\Column;
 use Yajra\DataTables\Html\Editor\Editor;
@@ -169,40 +170,58 @@ class TasksDataTable extends DataTable
     // }
     public function query(Tasks $model,Request $request)
     {
-        $status = $request->status??null;
-        $user_id = $request->user_id??null;
-        $start_date = $request->start_date??null;
-        $end_date = $request->end_date??null;
-        $userids = getUsersReportingToAuth();
-        $assignedTaskIds = TaskAssignment::whereIn('user_id', $userids)->pluck('task_id');
+        $finalQuery = self::visibleTasks($request)->with([
+            'users',
+            'statusname',
+            'task_priority',
+            'task_department',
+            'latest_comments'
+        ]);
 
-        $finalQuery = $model->with([
-                'users',
-                'statusname',
-                'task_priority',
-                'task_department',
-                'latest_comments'
-            ])
-            ->whereHas('users', function($query) use ($userids) {
-                if (!auth()->user()->hasRole('superadmin') && !auth()->user()->hasRole('Admin')) {
-                    // Optional filter for users under reporting hierarchy
-                    // $query->whereIn('id', $userids);
-                }
-            });
+        if ($request->status) {
+            $finalQuery->where('task_status', $request->status);
+        }
+        if ($request->department_id) {
+            $request->department_id === 'none'
+                ? $finalQuery->whereNull('task_department_id')
+                : $finalQuery->where('task_department_id', $request->department_id);
+        }
+        if ($request->priority_id) {
+            $request->priority_id === 'none'
+                ? $finalQuery->whereNull('task_priority_id')
+                : $finalQuery->where('task_priority_id', $request->priority_id);
+        }
+        // Dashboard cards: open / overdue / due today
+        if ($request->bucket) {
+            self::applyBucket($finalQuery, $request->bucket);
+        }
+
+        return $finalQuery->newQuery();
+    }
+
+    /**
+     * Tasks the logged-in user may see, narrowed by the list's Filters panel
+     * (assigned user, assigned date range). Shared by the list and the dashboard counts.
+     */
+    public static function visibleTasks(Request $request)
+    {
+        $user_id = $request->user_id ?? null;
+        $start_date = $request->start_date ?? null;
+        $end_date = $request->end_date ?? null;
+        $userids = getUsersReportingToAuth();
+
+        $finalQuery = Tasks::query()->whereHas('users');
 
         if (auth()->user()->roles->pluck('name')->first() !== 'superadmin') {
+            $assignedTaskIds = TaskAssignment::whereIn('user_id', $userids)->pluck('task_id');
             $finalQuery->where(function ($q) use ($assignedTaskIds, $userids) {
                 $q->whereIn('id', $assignedTaskIds)
                   ->orWhereIn('created_by', $userids);
             });
         }
 
-        if($status){
-            $finalQuery->where('task_status',$status);
-        }
-        if($user_id){
-            $assignedTaskIds = TaskAssignment::where('user_id',$user_id)->pluck('task_id');
-            $finalQuery->whereIn('id',$assignedTaskIds);
+        if ($user_id) {
+            $finalQuery->whereIn('id', TaskAssignment::where('user_id', $user_id)->pluck('task_id'));
         }
 
         if ($start_date && $end_date) {
@@ -212,13 +231,28 @@ class TasksDataTable extends DataTable
             ])->pluck('task_id')->unique();
 
             $finalQuery->whereIn('id', $assignedTaskNewIds);
-            
         }
 
+        return $finalQuery;
+    }
 
-
-
-        return $finalQuery->newQuery();
+    /**
+     * open:    still being worked on (New / Assigned / In Progress / On Hold)
+     * overdue: open and past its due date & time
+     * today:   open and due today
+     */
+    public static function applyBucket($query, string $bucket)
+    {
+        if (!in_array($bucket, ['open', 'overdue', 'today'], true)) {
+            return $query;
+        }
+        $query->whereIn('task_status', TaskStatus::ACTIVE);
+        if ($bucket === 'overdue') {
+            $query->whereNotNull('due_datetime')->where('due_datetime', '<', now());
+        } elseif ($bucket === 'today') {
+            $query->whereDate('due_datetime', now()->toDateString());
+        }
+        return $query;
     }
 
     /**
