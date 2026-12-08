@@ -87,15 +87,6 @@ class TasksController extends Controller
 
         $totals = $toInts((clone $base)->toBase()->selectRaw($sums, $bindings)->first());
 
-        $statusCounts = (clone $base)->toBase()
-            ->selectRaw('task_status, COUNT(*) AS total')
-            ->groupBy('task_status')
-            ->pluck('total', 'task_status');
-        $statuses = array_map(fn ($status) => [
-            'name' => $status,
-            'count' => (int) ($statusCounts[$status] ?? 0),
-        ], TaskStatus::ALL);
-
         $departmentNames = TaskDepartment::pluck('name', 'id');
         $departments = (clone $base)->toBase()
             ->selectRaw('task_department_id, ' . $sums, $bindings)
@@ -120,26 +111,10 @@ class TasksController extends Controller
             })
             ->sortByDesc('open')->values();
 
-        // Assigned-user workload: a task with two assignees counts for both.
-        $userSums = str_replace(['task_status', 'due_datetime'], ['tasks.task_status', 'tasks.due_datetime'], $sums);
-        $users = TaskAssignment::query()->toBase()
-            ->join('tasks', 'tasks.id', '=', 'task_assignments.task_id')
-            ->join('users', 'users.id', '=', 'task_assignments.user_id')
-            ->whereIn('tasks.id', (clone $base)->select('tasks.id')->toBase())
-            ->selectRaw('task_assignments.user_id, users.name, ' . $userSums, $bindings)
-            ->groupBy('task_assignments.user_id', 'users.name')
-            ->orderByRaw('open DESC')
-            ->limit(10)
-            ->get()
-            ->map(fn ($row) => ['id' => (int) $row->user_id, 'name' => $row->name]
-                + $toInts(collect((array) $row)->except(['user_id', 'name'])->all()));
-
         return response()->json([
             'totals' => $totals,
-            'statuses' => $statuses,
             'departments' => $departments,
             'priorities' => $priorities,
-            'users' => $users,
         ]);
     }
 
