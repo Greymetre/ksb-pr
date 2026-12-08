@@ -1,5 +1,12 @@
 {{-- Edit / delete task departments straight from the "Task Department" dropdown.
-     Used by tasks/create, tasks/edit and tasks/show. Needs a select#task_department_id on the page. --}}
+     Used by tasks/create, tasks/edit and tasks/show. Needs a select#task_department_id on the page.
+     Icons show only with the task_department_edit / task_department_delete permissions. --}}
+@php
+   $canEditTaskDept = auth()->user()->can('task_department_edit');
+   $canDeleteTaskDept = auth()->user()->can('task_department_delete');
+@endphp
+
+@if($canEditTaskDept)
 
 <div class="modal fade" id="editTaskDepartmentModal" tabindex="-1">
    <div class="modal-dialog">
@@ -18,6 +25,7 @@
       </form>
    </div>
 </div>
+@endif
 
 <style>
    .task-dept-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -34,6 +42,8 @@ $(function () {
    var $sel = $('#task_department_id');
    if (!$sel.length) return;
 
+   var canEdit = @json($canEditTaskDept);
+   var canDelete = @json($canDeleteTaskDept);
    var urlTpl = @json(route('task-departments.update', '__ID__'));
    var token = $('meta[name="csrf-token"]').attr('content');
 
@@ -46,12 +56,13 @@ $(function () {
    function templateResult(data) {
       if (!data.id) return data.text;
       if (data.id === '__add__') return $('<span style="color:green;"></span>').text(data.text);
+      if (!canEdit && !canDelete) return data.text;
 
       var $opt = $('<span class="task-dept-opt"></span>');
       $('<span class="task-dept-name"></span>').text($.trim(data.text)).appendTo($opt);
       var $actions = $('<span class="task-dept-actions"></span>').appendTo($opt);
-      $('<i class="fa fa-pencil task-dept-action edit" data-action="edit" title="Edit"></i>').attr('data-id', data.id).appendTo($actions);
-      $('<i class="fa fa-trash task-dept-action delete" data-action="delete" title="Delete"></i>').attr('data-id', data.id).appendTo($actions);
+      if (canEdit) $('<i class="fa fa-pencil task-dept-action edit" data-action="edit" title="Edit"></i>').attr('data-id', data.id).appendTo($actions);
+      if (canDelete) $('<i class="fa fa-trash task-dept-action delete" data-action="delete" title="Delete"></i>').attr('data-id', data.id).appendTo($actions);
       return $opt;
    }
 

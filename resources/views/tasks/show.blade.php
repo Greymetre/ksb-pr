@@ -163,7 +163,10 @@
                                      <label><input type="radio" name="task_type" value="adhoc" {{ $task->task_type=='adhoc'?'checked':''}} {{ $isRestricted?'disabled':''}}> Adhoc</label>
                                      <label><input type="radio" name="task_type" value="customer" {{ $task->task_type=='customer'?'checked':''}} {{ $isRestricted?'disabled':''}}> Customer</label>
                                      <label><input type="radio" name="task_type" value="project" {{ $task->task_type=='project'?'checked':''}} {{ $isRestricted?'disabled':''}}> Project</label>
-                                     <label><input type="radio" name="task_type" value="lead" {{ $task->task_type=='lead'?'checked':''}} {{ $isRestricted?'disabled':''}}> Lead</label>
+                                     {{-- Lead removed for new tasks; kept only so old Lead tasks still show --}}
+                                     @if($task->task_type=='lead')
+                                        <label><input type="radio" name="task_type" value="lead" {{ $task->task_type=='lead'?'checked':''}} {{ $isRestricted?'disabled':''}}> Lead</label>
+                                     @endif
                                  </div>
                               </label>
                               <!-- customers -->

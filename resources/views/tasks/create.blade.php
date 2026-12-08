@@ -105,7 +105,6 @@
                                <label><input type="radio" name="task_type" value="adhoc" checked> Adhoc</label>
                                <label><input type="radio" name="task_type" value="customer"> Customer</label>
                                <label><input type="radio" name="task_type" value="project"> Project</label>
-                               <label><input type="radio" name="task_type" value="lead"> Lead</label>
                            </div>
                         </label>
                         <!-- customers -->
@@ -141,18 +140,6 @@
                               <p class="text-danger">{{ $errors->first('task_project_id') }}</p>
                            </div>
                         @endif
-
-                        <!-- Lead -->
-                        <div class="form-group bmd-form-group select-section" id="lead-section">
-                           <select class="form-control select2" name="lead_id" id="lead_id" style="width: 100%;" required>
-                              <option value="">Select Lead</option>
-                              @if(@isset($leads ))
-                                 @foreach($leads as $lead)
-                                    <option value="{!! $lead['id'] !!}" {{ old( 'lead_id') }}>{!! $lead['company_name'] !!}</option>
-                                 @endforeach
-                              @endif
-                           </select>
-                        </div>
 
                      </div>
                   </div>
@@ -431,8 +418,6 @@ $.ajaxSetup({
             $('#customer-section').show();
         } else if (selected === 'project') {
             $('#project-section').show();
-        } else if (selected === 'lead') {
-            $('#lead-section').show();
         }
       });
    });

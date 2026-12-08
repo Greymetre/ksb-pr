@@ -106,6 +106,10 @@ class TaskDepartmentController extends Controller
      */
     public function update(Request $request, $id)
     {
+        if (!Auth::user()->can('task_department_edit')) {
+            return response()->json(['status' => false, 'message' => 'You do not have permission to edit departments.'], 403);
+        }
+
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:191',
         ]);
@@ -133,6 +137,10 @@ class TaskDepartmentController extends Controller
      */
     public function destroy($id)
     {
+        if (!Auth::user()->can('task_department_delete')) {
+            return response()->json(['status' => false, 'message' => 'You do not have permission to delete departments.'], 403);
+        }
+
         $taskDepartment = TaskDepartment::find($id);
         if (!$taskDepartment) {
             return response()->json(['status' => false, 'message' => 'Department not found.'], 404);
