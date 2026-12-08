@@ -224,7 +224,7 @@
                         <div class="input_section">
                            <label class="col-form-label">{!! trans('panel.task.assigned_to') !!}<span class="text-danger"> *</span></label>
                               <div class="form-group bmd-form-group">
-                                  <select class="form-control select2" name="assigned_to[]" id="assigned_to" style="width: 100%;" multiple required {{ ($task['task_status']=='Completed') && !(auth()->user()->hasRole('superadmin')) ?'disabled':'' }}>
+                                  <select class="form-control select2" name="assigned_to[]" id="assigned_to" style="width: 100%;" multiple required {{ in_array($task['task_status'], \App\Support\TaskStatus::FINAL) && !(auth()->user()->hasRole('superadmin')) ?'disabled':'' }}>
                                       @if(isset($users))
                                           @foreach($users as $user)
                                               <option value="{{ $user['id'] }}"
@@ -316,7 +316,7 @@
                            <div class="input_section">
                               <label class="col-form-label">Status<span class="text-danger"> *</span></label>
                                  <div class="form-group bmd-form-group">
-                                     <select class="form-control select2" name="task_status" id="task_status" style="width: 100%;" {{ ($task['task_status']=='Completed') && !(auth()->user()->hasRole('superadmin')) ?'disabled':''}} >
+                                     <select class="form-control select2" name="task_status" id="task_status" style="width: 100%;" {{ in_array($task['task_status'], \App\Support\TaskStatus::FINAL) && !(auth()->user()->hasRole('superadmin')) ?'disabled':''}} >
                                          @if(isset($taskStatuses))
                                              @foreach($taskStatuses as $taskStatus)
                                                  <option value="{{ $taskStatus }}"
@@ -390,7 +390,7 @@
                         @endif   
 
                      </div>  
-                     @if($task['task_status']!='Completed' ||  auth()->user()->hasRole('superadmin'))
+                     @if(!in_array($task['task_status'], \App\Support\TaskStatus::FINAL) ||  auth()->user()->hasRole('superadmin'))
                         <div class="row">
                            <div class="col-md-12">
                               <div class="form-group has-default bmd1-form-group">
@@ -472,7 +472,7 @@
 
 
                      <!-- show images end -->
-                     @if( $task['task_status']!='Completed' ||  auth()->user()->hasRole('superadmin'))
+                     @if( !in_array($task['task_status'], \App\Support\TaskStatus::FINAL) ||  auth()->user()->hasRole('superadmin'))
                         <div class="row">
                            <div class="col-md-12">
                                <div class="attachment-wrapper text-right">

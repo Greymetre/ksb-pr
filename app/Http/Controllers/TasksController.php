@@ -14,6 +14,7 @@ use App\Models\Lead;
 use App\Models\TaskAssignment;
 use App\Models\TaskComment;
 use App\Models\TaskStatusLog;
+use App\Support\TaskStatus;
 use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Auth;
@@ -49,7 +50,7 @@ class TasksController extends Controller
             }
             $query->where('active', 'Y');
         })->select('id', 'name')->get();
-        $statuses = ['Pending', 'Open', 'In progress', 'Completed', 'Reopen'];
+        $statuses = TaskStatus::ALL;
 
         return $dataTable->render('tasks.index', [
             'users' => $users,
@@ -105,12 +106,18 @@ class TasksController extends Controller
         $request['active'] = 'Y';
         $request['created_by'] = $userId;
         $request['user_id'] = $userId;
+        // A task with an assignee starts as "Assigned", one without as "New".
+        $initialStatus = count($assignedTos) ? TaskStatus::ASSIGNED : TaskStatus::NEW;
+        $request['task_status'] = $initialStatus;
+        if ($initialStatus === TaskStatus::ASSIGNED) {
+            $request['open_datetime'] = now();
+        }
         $taskLogs = [];
-        if ($task = Tasks::create($request->except(['_token']))) {
+        if ($task = Tasks::create($request->except(['_token', 'assigned_to']))) {
             // Store log entry
             $taskLogs[] = [
                 'task_id'         => $task->id,
-                'new_status'      => 'Pending',
+                'new_status'      => $initialStatus,
                 'changed_by'      => $userId,
                 'comments'        =>  'Task #T' . $task->id . ' was created by ' . auth()->user()->name . ' on ' . date('d-m-Y') . ' at ' . date('h:i A'),
                 'created_at' => now(),
@@ -125,7 +132,7 @@ class TasksController extends Controller
                     $user = User::find($assignedUserId);
                     $taskLogs[] = [
                         'task_id'         => $task->id,
-                        'new_status'      => 'Pending',
+                        'new_status'      => $initialStatus,
                         'changed_by'      => $userId,
                         'comments'        =>  'Task #T' . $task->id . ' was assigned to ' . $user->name . ' on ' . date('d-m-Y') . ' at ' . date('h:i A'),
                         'created_at' => now(),
@@ -199,23 +206,9 @@ class TasksController extends Controller
         $leads = Lead::select('id', 'company_name')->get();
         $assignedUserIds = TaskAssignment::where('task_id', $id)->pluck('user_id')->toArray();
         $roleName = auth()->user()->roles->pluck('name')->first();
-        $taskStatuses = ['Pending', 'Open', 'In progress', 'Completed'];
         $isRestricted = true;
-        if ($roleName === 'superadmin') {
-            $isRestricted = true;
-            $taskStatuses[] = 'Reopen';
-        } else {
-            $isRestricted = true;
-            if ($task->task_status == 'Pending') {
-                $taskStatuses = ['Pending', 'Open'];
-            } elseif ($task->task_status == 'Open') {
-                $taskStatuses = ['Open', 'In progress'];
-            } elseif ($task->task_status == 'In progress') {
-                $taskStatuses = ['In progress', 'Completed'];
-            } elseif ($task->task_status == 'Reopen') {
-                $taskStatuses = ['Pending', 'Open'];
-            }
-        }
+        // Only the statuses this user may move the task to (see App\Support\TaskStatus).
+        $taskStatuses = TaskStatus::allowedFor($task, auth()->user(), $assignedUserIds);
         $taskStatusLogs = TaskStatusLog::with('task', 'user')->where('task_id', $task->id)->get();
         $taskComments = TaskComment::where('task_id', $id)->get();
         return view('tasks.show', compact('task', 'users', 'customers', 'departments', 'projects', 'priorities', 'leads', 'assignedUserIds', 'isRestricted', 'taskStatuses', 'taskComments', 'taskStatusLogs'));
@@ -267,7 +260,7 @@ class TasksController extends Controller
         } else {
             $isRestricted = true;
         }
-        $taskStatuses = ['Pending', 'Open', 'In progress', 'Completed', 'Reopen'];
+        $taskStatuses = TaskStatus::allowedFor($task, auth()->user(), $assignedUserIds);
         $taskComments = TaskComment::where('task_id', $id)->get();
         return view('tasks.edit', compact('task', 'users', 'customers', 'departments', 'projects', 'priorities', 'leads', 'assignedUserIds', 'isRestricted', 'taskStatuses', 'taskComments'));
     }
@@ -285,11 +278,31 @@ class TasksController extends Controller
         $taskType = $request->task_type ?? null;
         $comment = $request->comment ?? null;
         $userId = Auth::user()->id;
-        $task_status = $request->task_status ?? null;
-
         $task = Tasks::findOrFail($id);
         $taskCreatedBy = $task->user_id ?? null;
         $oldStatus = $task->task_status ?? null;
+        $currentStatus = TaskStatus::normalize($oldStatus) ?? TaskStatus::NEW;
+
+        // No status in the form (edit page, or a disabled dropdown) keeps the current one.
+        if ($request->filled('task_status')) {
+            $task_status = TaskStatus::normalize($request->task_status);
+            if ($task_status === null) {
+                return Redirect::back()->with('message_error', 'Invalid task status.')->withInput();
+            }
+        } else {
+            $task_status = $currentStatus;
+        }
+        // A "New" task gets "Assigned" as soon as someone is assigned to it.
+        $autoAssigned = $currentStatus === TaskStatus::NEW && in_array($task_status, [TaskStatus::NEW, TaskStatus::ASSIGNED], true) && count($assignedTos);
+        if ($autoAssigned) {
+            $task_status = TaskStatus::ASSIGNED;
+        }
+        $statusChanged = $task_status !== $currentStatus;
+        if ($statusChanged && !$autoAssigned
+            && !TaskStatus::canMove($task, Auth::user(), $task_status)) {
+            return Redirect::back()->with('message_error', 'You cannot move this task from ' . $currentStatus . ' to ' . $task_status . '.')->withInput();
+        }
+        $request['task_status'] = $task_status;
         // Optional: restrict access
         // abort_if(Gate::denies('tasks_edit'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
@@ -309,20 +322,9 @@ class TasksController extends Controller
             $request['customer_id'] = null;
             $request['project_id'] = null;
         }
-        // when task status is update
-        if (isset($task->task_status) && $task->task_status != $task_status) {
-            // if status is completed
-            if ($task_status == 'Completed') {
-                $request['completed_at'] = date('Y-m-d H:i s');
-                SendPushNotification($task->created_by, '📝 Your assigned task '. $task->title .' has been completed. (By-  '. $request->user()->name .')', 'task_management');
-                StoreLeadNotification($task->id, 'Completed Task', '📝 Your assigned task '. $task->title .' has been completed. (By-  '. $request->user()->name .')', $task->created_by, 'task_management');
-            } elseif ($task_status == 'Open') {
-                $request['open_datetime'] = date('Y-m-d H:i s');
-            } elseif ($task_status == 'In progress') {
-                $request['inprogress_datetime'] = date('Y-m-d H:i s');
-            } elseif ($task_status == 'Reopen') {
-                $request['reopen_datetime'] = date('Y-m-d H:i s');
-            }
+        // when task status is update: stamp the time it entered the new status
+        if ($statusChanged && ($column = TaskStatus::timestampColumn($task_status))) {
+            $request[$column] = now();
         }
         if ($task->update($request->except(['_token', 'assigned_to']))) {
 
@@ -380,7 +382,8 @@ class TasksController extends Controller
             }
 
             // Only log if status is actually changed
-            if ($oldStatus !== $task_status) {
+            if ($statusChanged) {
+                TaskStatus::notify($task, $task_status, Auth::user());
 
                 // Store log entry
                 TaskStatusLog::create([

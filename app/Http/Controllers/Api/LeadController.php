@@ -22,6 +22,7 @@ use App\Models\Tasks;
 use App\Models\TaskStatusLog;
 use App\Models\User;
 use App\Models\VisitReport;
+use App\Support\TaskStatus;
 use DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
@@ -1057,12 +1058,20 @@ class LeadController extends Controller
                 $other_tasks->whereBetween(DB::raw('DATE(created_at)'), [$request->start_date, $request->end_date]);
             }
             if ($request->status_id && !empty($request->status_id)) {
-                $normalizedStatus = strtolower(str_replace(' ', '_', $request->status_id));
+                // Old app builds may still send "open" / "pending": map them to the new names.
+                $filterStatus = TaskStatus::normalize($request->status_id);
+                $normalizedStatus = $filterStatus ? TaskStatus::slug($filterStatus) : strtolower(str_replace(' ', '_', $request->status_id));
                 $other_tasks->whereRaw("LOWER(REPLACE(task_status, ' ', '_')) = ?", [$normalizedStatus]);
             }
             $other_tasks = $other_tasks->latest()->paginate($request->pageSize ?? 30);
 
-            $other_tasks->each(function ($task) {
+            $authUser = $request->user();
+            $other_tasks->each(function ($task) use ($authUser) {
+                // Statuses this user may move the task to, for the app's status picker.
+                $task->allowed_statuses = array_map(
+                    fn ($status) => ['id' => TaskStatus::slug($status), 'name' => $status],
+                    TaskStatus::allowedFor($task, $authUser, $task->assigned_users->pluck('user_id')->all())
+                );
                 $task->due_datetime = date('d M Y | h:i A', strtotime($task->due_datetime));
                 $task->completed_at = $task->completed_at ? date('d M Y | h:i A', strtotime($task->completed_at)) : '';
             });
@@ -1120,7 +1129,7 @@ class LeadController extends Controller
     {
         $validate = validator($request->all(), [
             'task_id' => 'required|exists:tasks,id',
-            'task_status' => 'required|in:pending,open,in_progress,completed',
+            'task_status' => 'required|string',
             'comment' => 'required',
         ]);
 
@@ -1130,27 +1139,40 @@ class LeadController extends Controller
 
         $task_id = $request->task_id;
         $task = Tasks::find($task_id);
-        $request['task_status'] = ucfirst(str_replace('_', ' ', $request->task_status));
-        $task_status = ucfirst(str_replace('_', ' ', $request->task_status)) ?? null;
+        $task_status = TaskStatus::normalize($request->task_status);
         $comment = $request->comment ?? null;
 
         if ($task) {
-            $oldStatus = $task?->task_status ?? null;
-            $taskCreatedBy = $task->user_id ?? null;
-            if (isset($task->task_status) && $task->task_status != $task_status) {
-                if ($task_status == 'Completed') {
-                    $request['completed_at'] = date('Y-m-d H:i s');
-                    SendPushNotification($task->created_by, '📝 Your assigned task ' . $task->title . ' has been completed. (By-  ' . $request->user()->name . ')', 'task_management');
-                } elseif ($task_status == 'Open') {
-                    $request['open_datetime'] = date('Y-m-d H:i s');
-                } elseif ($task_status == 'In progress') {
-                    $request['inprogress_datetime'] = date('Y-m-d H:i s');
-                } elseif ($task_status == 'Reopen') {
-                    $request['reopen_datetime'] = date('Y-m-d H:i s');
-                }
+            if ($task_status === null) {
+                return response()->json(['status' => 'error', 'message' => 'Invalid task status.'], 400);
             }
-            // dd($request->except(['_token', 'assigned_to']));
-            if ($task->update($request->except(['_token', 'assigned_to']))) {
+            $user = $request->user();
+            $oldStatus = $task?->task_status ?? null;
+            $currentStatus = TaskStatus::normalize($oldStatus) ?? TaskStatus::NEW;
+            $taskCreatedBy = $task->user_id ?? null;
+
+            // Older app builds send "completed" when the assignee finishes: that now needs approval.
+            if ($task_status === TaskStatus::COMPLETED && !TaskStatus::canMove($task, $user, TaskStatus::COMPLETED)
+                && TaskStatus::canMove($task, $user, TaskStatus::PENDING_APPROVAL)) {
+                $task_status = TaskStatus::PENDING_APPROVAL;
+            }
+            if (!TaskStatus::canMove($task, $user, $task_status)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'You cannot move this task from ' . $currentStatus . ' to ' . $task_status . '.',
+                    'allowed_statuses' => array_map(fn ($s) => TaskStatus::slug($s), TaskStatus::allowedFor($task, $user)),
+                ], 400);
+            }
+
+            $statusChanged = $task_status !== $currentStatus;
+            $attributes = ['task_status' => $task_status];
+            if ($statusChanged && ($column = TaskStatus::timestampColumn($task_status))) {
+                $attributes[$column] = now();
+            }
+            if ($task->update($attributes)) {
+                if ($statusChanged) {
+                    TaskStatus::notify($task, $task_status, $user);
+                }
 
                 if ($comment) {
                     TaskComment::create([
@@ -1160,7 +1182,7 @@ class LeadController extends Controller
                     ]);
                 }
 
-                if ($oldStatus !== $task_status) {
+                if ($statusChanged) {
 
                     // Store log entry
                     TaskStatusLog::create([

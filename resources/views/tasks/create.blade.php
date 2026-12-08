@@ -148,9 +148,10 @@
                <!-- assigned to -->
                <div class="col-md-4">
                   <div class="input_section">
-                     <label class="col-form-label">{!! trans('panel.task.assigned_to') !!}<span class="text-danger"> *</span></label>
+                     <label class="col-form-label">{!! trans('panel.task.assigned_to') !!}</label>
                         <div class="form-group bmd-form-group">
-                            <select class="form-control select2" name="assigned_to[]" id="assigned_to" style="width: 100%;" multiple required>
+                            {{-- Optional: a task with no assignee starts as "New", otherwise as "Assigned". --}}
+                            <select class="form-control select2" name="assigned_to[]" id="assigned_to" style="width: 100%;" multiple>
                                 @if(isset($users))
                                     @foreach($users as $user)
                                         <option value="{{ $user['id'] }}"

@@ -41,7 +41,7 @@ class SendPendingTaskNotification extends Command
         $this->info("Pending lead task notifications checked for {$tasks->count()} tasks.");
 
         $tasks = Tasks::whereDate('due_datetime', $now->toDateString())
-            ->where('task_status', 'Pending')
+            ->whereIn('task_status', \App\Support\TaskStatus::ACTIVE)
             ->get();
 
 

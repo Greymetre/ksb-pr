@@ -67,7 +67,7 @@ class TasksExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
         $baseHeadings = [
             'Assigned Date', 'Assigned To', 'Task Department', 'Task Type','Task Type Name', 'Task Title',
             'Priority', 'Status', 'Assigned By', 'Descriptions',
-            'Due Date & Time', 'Open Date & Time', 'In Progress Date & Time',
+            'Due Date & Time', 'Assigned Date & Time', 'In Progress Date & Time',
             'Complete Date & Time', 'ReOpen Date & Time', 'Task TAT (hrs)', 'Due tat hrs',
         ];
 
