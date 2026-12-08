@@ -90,7 +90,8 @@ class TasksDataTable extends DataTable
             })   
             ->editColumn('task_type', function($data)
             {
-                return isset($data->task_type) ? $data->task_type : '';
+                $labels = ['adhoc' => 'General/Internal', 'customer' => 'Customer/Vendor'];
+                return isset($data->task_type) ? ($labels[$data->task_type] ?? ucfirst($data->task_type)) : '';
             })  
             ->editColumn('title', function($data)
             {

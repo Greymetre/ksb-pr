@@ -96,7 +96,7 @@ class TasksExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
             $this->formatDate($data->created_at),
             $userNames,
             $data->task_department->name ?? '',
-            $data->task_type ?? '',
+            ['adhoc' => 'General/Internal', 'customer' => 'Customer/Vendor'][$data->task_type ?? ''] ?? ($data->task_type ?? ''),
             $taskTypeName,
             $data->title ?? '',
             $data->task_priority->name ?? '',

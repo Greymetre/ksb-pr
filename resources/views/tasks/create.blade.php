@@ -102,8 +102,8 @@
                      <div class="input_section">
                         <label class="col-form-label">
                            <div class="radio-container1">
-                               <label><input type="radio" name="task_type" value="adhoc" checked> Adhoc</label>
-                               <label><input type="radio" name="task_type" value="customer"> Customer</label>
+                               <label><input type="radio" name="task_type" value="adhoc" checked> General/Internal</label>
+                               <label><input type="radio" name="task_type" value="customer"> Customer/Vendor</label>
                                <label><input type="radio" name="task_type" value="project"> Project</label>
                            </div>
                         </label>

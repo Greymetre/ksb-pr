@@ -141,8 +141,8 @@
                         <div class="input_section">
                            <label class="col-form-label">
                               <div class="radio-container1">
-                                  <label><input type="radio" name="task_type" value="adhoc" {{ $task->task_type=='adhoc'?'checked':''}} > Adhoc</label>
-                                  <label><input type="radio" name="task_type" value="customer" {{ $task->task_type=='customer'?'checked':''}} > Customer</label>
+                                  <label><input type="radio" name="task_type" value="adhoc" {{ $task->task_type=='adhoc'?'checked':''}} > General/Internal</label>
+                                  <label><input type="radio" name="task_type" value="customer" {{ $task->task_type=='customer'?'checked':''}} > Customer/Vendor</label>
                                   <label><input type="radio" name="task_type" value="project" {{ $task->task_type=='project'?'checked':''}} > Project</label>
                                   {{-- Lead removed for new tasks; kept only so old Lead tasks still show --}}
                                   @if($task->task_type=='lead')
