@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Department;
 use App\Models\TaskPriority;
+use App\Models\Tasks;
 use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Auth;
@@ -60,11 +61,9 @@ class TaskPriorityController extends Controller
             'name' => 'required',
         ]);
         if ($validator->fails()) {
-            return redirect()->back()
-                ->withErrors($validator)
-                ->withInput();
+            return response()->json(['status' => false, 'message' => $validator->errors()->first()], 422);
         }
-        $name = $request->name;
+        $name = trim($request->name);
 
         $taskPriority=TaskPriority::create([
             'name' => $name,
@@ -107,14 +106,26 @@ class TaskPriorityController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $departments = Department::find($id);
-        if ($departments) {
-            $departments->name = $request->name;
-            $departments->save();
-            return redirect(route('departments.index'))->with('message', 'Department updated successfully');
-        } else {
-            return redirect(route('departments.index'))->with('error', 'Somthing went wroung');
+        if (!Auth::user()->can('task_priority_edit')) {
+            return response()->json(['status' => false, 'message' => 'You do not have permission to edit priorities.'], 403);
         }
+
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|max:191',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['status' => false, 'message' => $validator->errors()->first()], 422);
+        }
+
+        $taskPriority = TaskPriority::find($id);
+        if (!$taskPriority) {
+            return response()->json(['status' => false, 'message' => 'Priority not found.'], 404);
+        }
+
+        $taskPriority->name = trim($request->name);
+        $taskPriority->save();
+
+        return response()->json(['status' => true, 'message' => 'Priority updated successfully!', 'data' => $taskPriority]);
     }
 
 
@@ -126,11 +137,25 @@ class TaskPriorityController extends Controller
      */
     public function destroy($id)
     {
-        $sub_division = Department::find($id);
-        if ($sub_division->delete()) {
-            return response()->json(['status' => 'success', 'message' => 'Department deleted successfully!']);
+        if (!Auth::user()->can('task_priority_delete')) {
+            return response()->json(['status' => false, 'message' => 'You do not have permission to delete priorities.'], 403);
         }
-        return response()->json(['status' => 'error', 'message' => 'Error in Department Delete!']);
+
+        $taskPriority = TaskPriority::find($id);
+        if (!$taskPriority) {
+            return response()->json(['status' => false, 'message' => 'Priority not found.'], 404);
+        }
+
+        $usedIn = Tasks::where('task_priority_id', $id)->count();
+        if ($usedIn > 0) {
+            return response()->json([
+                'status' => false,
+                'message' => "This priority is used in {$usedIn} task(s), so it cannot be deleted. You can rename it instead.",
+            ], 422);
+        }
+
+        $taskPriority->delete();
+        return response()->json(['status' => true, 'message' => 'Priority deleted successfully!']);
     }
 
     public function active(Request $request)

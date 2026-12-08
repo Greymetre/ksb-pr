@@ -243,8 +243,6 @@
 
                               <!-- Special options -->
                               <option value="__add__">➕ Add Priority</option>
-                              <<!-- option value="__edit__">✏️ Edit Selected</option>
-                              <option value="__delete__">🗑️ Delete Selected</option> -->
                            </select>
                         </div>
                         @if ($errors->has('task_priority_id'))
@@ -393,25 +391,6 @@
                   <div class="modal-footer">
                      <button type="button" id="addPriorityBtn" class="btn btn-primary mx-1">Save</button>
                      <button type="button" class="btn btn-primary" data-dismiss="modal">Close</button>
-                  </div>
-               </div>
-            </form>
-         </div>
-      </div>
-
-      <!-- Edit Priority Modal -->
-      <div class="modal fade" id="editPriorityModal" tabindex="-1">
-         <div class="modal-dialog">
-            <form id="editPriorityForm">
-               @csrf
-               <input type="hidden" id="editPriorityId" name="id">
-               <div class="modal-content">
-                  <div class="modal-header"><h5 class="modal-title">Edit Priority</h5></div>
-                  <div class="modal-body">
-                     <input name="name" id="editPriorityName" class="form-control" required>
-                  </div>
-                  <div class="modal-footer">
-                     <button type="submit" class="btn btn-primary">Update</button>
                   </div>
                </div>
             </form>
@@ -623,16 +602,6 @@
       // for priority dropdown
 
       $(document).ready(function () {
-      $('#task_priority_id').select2({
-         width: '100%',
-         templateResult: function (data) {
-            if (data.id === '__add__') return $('<span style="color:green;">' + data.text + '</span>');
-            if (data.id === '__edit__') return $('<span style="color:orange;">' + data.text + '</span>');
-            if (data.id === '__delete__') return $('<span style="color:red;">' + data.text + '</span>');
-            return data.text;
-         }
-      });
-
       $('#task_priority_id').on('select2:select', function (e) {
          const selectedVal = e.params.data.id;
          if (selectedVal === '__add__') {
@@ -640,56 +609,7 @@
             $('#addPriorityModal').modal('show');
             return;
          }
-
-         if (selectedVal === '__edit__') {
-            const actualId = getActualPriorityId();
-            if (actualId) {
-               openPriorityEditModal(actualId);
-            } else {
-               alert('Select a priority to edit.');
-            }
-            $(this).val(null).trigger('change');
-            return;
-         }
-
-         if (selectedVal === '__delete__') {
-            const actualId = getActualPriorityId();
-            if (actualId) {
-               deletePriority(actualId);
-            } else {
-               alert('Select a priority to delete.');
-            }
-            $(this).val(null).trigger('change');
-            return;
-         }
       });
-
-      function getActualPriorityId() {
-         const selected = $('#task_priority_id').select2('data').find(
-            d => !['__add__', '__edit__', '__delete__'].includes(d.id)
-         );
-         return selected ? selected.id : null;
-      }
-
-      function openPriorityEditModal(id) {
-         const name = $('#task_priority_id option[value="' + id + '"]').text();
-         $('#editPriorityId').val(id);
-         $('#editPriorityName').val(name);
-         $('#editPriorityModal').modal('show');
-      }
-
-      function deletePriority(id) {
-         if (!confirm("Are you sure to delete this priority?")) return;
-         $.ajax({
-            url: `/priorities/${id}`,
-            type: 'DELETE',
-            data: { _token: '{{ csrf_token() }}' },
-            success: function () {
-               $('#task_priority_id option[value="' + id + '"]').remove();
-               $('#task_priority_id').val(null).trigger('change');
-            }
-         });
-      }
 
       // Add Priority AJAX
       $('#addPriorityBtn').on('click', function (e) {
@@ -715,26 +635,6 @@
             },
             error: function () {
                alert('Failed to add priority.');
-            }
-         });
-      });
-
-      // Edit Priority AJAX
-      $('#editPriorityForm').on('submit', function (e) {
-         e.preventDefault();
-         const id = $('#editPriorityId').val();
-         const name = $('#editPriorityName').val();
-
-         $.ajax({
-            url: `/priorities/${id}`,
-            type: 'PUT',
-            data: {
-               _token: '{{ csrf_token() }}',
-               name: name
-            },
-            success: function (data) {
-               $(`#task_priority_id option[value="${id}"]`).text(data.name).prop('selected', true);
-               $('#editPriorityModal').modal('hide');
             }
          });
       });
@@ -785,5 +685,6 @@
    </script>
 
    @include('tasks.partials.department-manage')
+   @include('tasks.partials.priority-manage')
 
    </x-app-layout>
