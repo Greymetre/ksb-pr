@@ -31,16 +31,105 @@ trait DukeDashboard
     /** @var array<string, array{exists: bool, columns: array<string, bool>}> */
     private array $dukeSchema = [];
 
-    /** Secondary customer types shown on the dashboard (no trait constants: PHP 8.1). */
+    /** @var array<string, array>|null per-request memo of the types found in Duke's data */
+    private ?array $dukeTypesMemo = null;
+
+    /**
+     * Secondary customer types that really exist in Duke (secondary_customers.type), upper-case,
+     * in Duke's menu order first (Retailer, Mechanic, Garage, Workshop), any other type after them.
+     */
     private function dukeCustomerTypes(): array
     {
-        return ['RETAILER', 'MECHANIC', 'GARAGE', 'WORKSHOP'];
+        return $this->dukeTypesFound()['secondary'];
     }
 
-    /** Visit (check-in) types: distributors, customers (dealers) and the secondary customer types. */
+    /**
+     * Visit (check-in) types that really exist in Duke's check_in data:
+     * DISTRIBUTOR (entity_type distributor), CUSTOMER (entity_type customer / legacy customer_id rows)
+     * and the secondary customer types found in secondary_customers.
+     */
     private function dukeVisitTypes(): array
     {
-        return array_merge(['DISTRIBUTOR', 'CUSTOMER'], $this->dukeCustomerTypes());
+        $found = $this->dukeTypesFound();
+        $types = [];
+        if (in_array('distributor', $found['entities'], true)) {
+            $types[] = 'DISTRIBUTOR';
+        }
+        if (in_array('customer', $found['entities'], true)) {
+            $types[] = 'CUSTOMER';
+        }
+        // secondary types always: "new customers registered" counts them even before their first visit
+        return array_merge($types, $found['secondary']);
+    }
+
+    /** Distinct types read from Duke's tables (cached 10 min); only safe labels are kept, they go into SQL. */
+    private function dukeTypesFound(): array
+    {
+        if ($this->dukeTypesMemo !== null) {
+            return $this->dukeTypesMemo;
+        }
+        $build = function () {
+            $secondary = [];
+            if ($this->dukeHasTable('secondary_customers') && $this->dukeHasColumn('secondary_customers', 'type')) {
+                $secondary = DB::table('secondary_customers')
+                    ->when($this->dukeHasColumn('secondary_customers', 'deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
+                    ->whereNotNull('type')
+                    ->selectRaw('DISTINCT UPPER(TRIM(type)) as t')
+                    ->pluck('t')
+                    ->all();
+            }
+            $entities = [];
+            if ($this->dukeHasTable('check_in')) {
+                if ($this->dukeHasColumn('check_in', 'entity_type')) {
+                    $entities = DB::table('check_in')
+                        ->when($this->dukeHasColumn('check_in', 'deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
+                        ->selectRaw("DISTINCT COALESCE(NULLIF(TRIM(entity_type), ''), 'customer') as t")
+                        ->pluck('t')
+                        ->all();
+                } elseif ($this->dukeHasColumn('check_in', 'customer_id')) {
+                    $entities = ['customer'];
+                }
+            }
+
+            return ['secondary' => array_values($secondary), 'entities' => array_values($entities)];
+        };
+        try {
+            $found = Cache::remember('duke_dash:types', 600, $build);
+        } catch (\Throwable $e) {
+            report($e);
+            $found = ['secondary' => [], 'entities' => []];
+        }
+
+        $order = ['RETAILER', 'MECHANIC', 'GARAGE', 'WORKSHOP'];
+        $secondary = collect($found['secondary'] ?? [])
+            ->map(fn ($t) => strtoupper(trim((string) $t)))
+            ->filter(fn ($t) => $t !== '' && $t !== 'ALL' && $t !== 'OTHER' && preg_match('/^[A-Z0-9 _\/&.-]{1,40}$/', $t))
+            ->unique()
+            ->sortBy(fn ($t) => [($i = array_search($t, $order, true)) === false ? 99 : $i, $t])
+            ->values()
+            ->all();
+        $entities = collect($found['entities'] ?? [])->map(fn ($t) => strtolower(trim((string) $t)))->unique()->values()->all();
+
+        return $this->dukeTypesMemo = compact('secondary', 'entities');
+    }
+
+    /** SQL CASE turning sc.type into one of the Duke secondary types, else OTHER. */
+    private function dukeSecondaryTypeSql(): string
+    {
+        $types = $this->dukeCustomerTypes();
+        if (!$types) {
+            return "'OTHER'";
+        }
+
+        return "CASE WHEN UPPER(TRIM(sc.type)) IN ('" . implode("','", $types) . "') THEN UPPER(TRIM(sc.type)) ELSE 'OTHER' END";
+    }
+
+    /** "RETAILER" -> "Retailers", "TWO WHEELER MECHANIC" -> "Two Wheeler Mechanics". */
+    private function dukeTypePlural(string $type): string
+    {
+        $label = ucwords(strtolower(str_replace('_', ' ', $type)));
+
+        return preg_match('/s$/i', $label) ? $label : $label . 's';
     }
 
     /* ------------------------------------------------------------------ */
@@ -117,8 +206,8 @@ trait DukeDashboard
             }
             $totalRegistrations = (int) (clone $registrations)->count();
             $breakdown = (clone $registrations)
-                ->selectRaw('UPPER(sc.type) as type, COUNT(*) as total')
-                ->groupBy(DB::raw('UPPER(sc.type)'))
+                ->selectRaw('UPPER(TRIM(sc.type)) as type, COUNT(*) as total')
+                ->groupBy(DB::raw('UPPER(TRIM(sc.type))'))
                 ->get()
                 ->keyBy('type');
 
@@ -133,8 +222,8 @@ trait DukeDashboard
                 $active->whereIn('o.created_by', $scopeIds);
             }
             $activeBreakdown = $active
-                ->selectRaw('UPPER(sc.type) as type, COUNT(DISTINCT sc.id) as active')
-                ->groupBy(DB::raw('UPPER(sc.type)'))
+                ->selectRaw('UPPER(TRIM(sc.type)) as type, COUNT(DISTINCT sc.id) as active')
+                ->groupBy(DB::raw('UPPER(TRIM(sc.type))'))
                 ->pluck('active', 'type');
         }
 
@@ -217,9 +306,10 @@ trait DukeDashboard
 
     private function dukeCustomerBreakdown($breakdown, $activeBreakdown)
     {
-        $labels = ['RETAILER' => 'Retailers', 'MECHANIC' => 'Mechanics', 'GARAGE' => 'Garages', 'WORKSHOP' => 'Workshops'];
+        // one card per secondary customer type that exists in Duke
+        $labels = collect($this->dukeCustomerTypes())->mapWithKeys(fn ($t) => [$t => $this->dukeTypePlural($t)]);
 
-        return collect($labels)->map(function ($label, $key) use ($breakdown, $activeBreakdown) {
+        return $labels->map(function ($label, $key) use ($breakdown, $activeBreakdown) {
             $total = (int) optional($breakdown->get($key))->total;
             $active = (int) ($activeBreakdown[$key] ?? 0);
             return [
@@ -1628,7 +1718,7 @@ trait DukeDashboard
         $name = $names ? 'COALESCE(' . implode(', ', $names) . ')' : 'NULL';
 
         $secType = $joinSc && $this->dukeHasColumn('secondary_customers', 'type')
-            ? "CASE WHEN UPPER(sc.type) IN ('" . implode("','", $this->dukeCustomerTypes()) . "') THEN UPPER(sc.type) ELSE 'OTHER' END"
+            ? $this->dukeSecondaryTypeSql()
             : "'OTHER'";
         $type = "CASE {$etype} WHEN 'distributor' THEN 'DISTRIBUTOR' WHEN 'customer' THEN 'CUSTOMER' WHEN 'secondary_customer' THEN {$secType} ELSE 'OTHER' END";
         $key = "CONCAT({$etype}, ':', {$eid})";
@@ -1665,7 +1755,7 @@ trait DukeDashboard
 
     private function dukeTypeExpr(): string
     {
-        return "CASE WHEN UPPER(sc.type) IN ('" . implode("','", $this->dukeCustomerTypes()) . "') THEN UPPER(sc.type) ELSE 'OTHER' END";
+        return $this->dukeSecondaryTypeSql();
     }
 
     /** Secondary customers registered between the dates, by the given employees when created_by is tracked. */

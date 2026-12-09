@@ -935,7 +935,7 @@
                     <div class="ef-hero-main">
                         <div class="ef-eyebrow"><span class="dot"></span>Duke &middot; Secondary Sales</div>
                         <div class="ef-hero-big"><b data-hero="sales">-</b><span class="ef-hero-chip"><i class="ti ti-calendar"></i><span data-badge>-</span></span></div>
-                        <p>Retailer, mechanic, garage &amp; workshop performance</p>
+                        <p>Secondary customer performance</p>
                         <svg class="ef-spark" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true"></svg>
                     </div>
                     <div class="ef-hero-stat">
@@ -1502,15 +1502,10 @@
 
                 <div class="ef-slabel">Field Visits</div>
                 <div class="ef-card ef-chart ef-reveal" style="--d:.05s;margin-bottom:12px;">
-                    <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:rgba(99,102,241,.14);color:#4f46e5;"><i class="ti ti-route"></i></span><span>Total Visits Done<small data-visit-sub>Check-ins at distributors, customers, retailers, mechanics, garages &amp; workshops</small></span></span>
-                        <span class="ef-sortbar" style="flex-wrap:wrap;">
+                    <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:rgba(99,102,241,.14);color:#4f46e5;"><i class="ti ti-route"></i></span><span>Total Visits Done<small data-visit-sub>Check-ins by the team</small></span></span>
+                        {{-- chips are built from the customer types found in Duke's data --}}
+                        <span class="ef-sortbar" id="visitTypeChips" style="flex-wrap:wrap;">
                             <button type="button" class="ef-chip active" data-visit-type="ALL">All</button>
-                            <button type="button" class="ef-chip" data-visit-type="DISTRIBUTOR">Distributor</button>
-                            <button type="button" class="ef-chip" data-visit-type="CUSTOMER">Customer</button>
-                            <button type="button" class="ef-chip" data-visit-type="RETAILER">Retailer</button>
-                            <button type="button" class="ef-chip" data-visit-type="MECHANIC">Mechanic</button>
-                            <button type="button" class="ef-chip" data-visit-type="GARAGE">Garage</button>
-                            <button type="button" class="ef-chip" data-visit-type="WORKSHOP">Workshop</button>
                         </span>
                     </div>
                     <div class="ef-visit-stats">
@@ -1521,19 +1516,14 @@
                     <div class="ef-legend"><span class="ef-legitem"><span class="ef-legsq" style="background:linear-gradient(#a5b4fc,#4f46e5);"></span>Total visits</span><span class="ef-legitem"><span class="ef-legsq" style="background:#0891b2;border-radius:50%;"></span>Unique customers visited</span><span class="ef-legitem"><span class="ef-legsq" style="background:#db2777;border-radius:50%;"></span>New customers registered</span></div>
                     <div class="ef-empty" data-empty="empVisits">No visits found for this period</div>
                     <div class="ef-canvas tall"><canvas id="empVisits"></canvas></div>
-                    <div class="ef-note" style="margin-top:8px;"><i class="ti ti-info-circle"></i> Visits = all check-ins by the team (distributors, customers &amp; secondary customers). New customers registered = secondary customers created in the selected period by the team, counted on their registration date.</div>
+                    <div class="ef-note" style="margin-top:8px;"><i class="ti ti-info-circle"></i> Visits = all check-ins by the team. New customers registered = secondary customers created in the selected period by the team, counted on their registration date.</div>
                 </div>
 
                 <div class="ef-card ef-chart ef-reveal" id="evCard" style="--d:.08s;margin-bottom:12px;">
                     <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:rgba(34,211,238,.12);color:#0891b2;"><i class="ti ti-users-group"></i></span><span>Employee-wise Visits<small data-ev-sub>Visits by each employee</small></span></span>
-                        <span class="ef-sortbar" style="flex-wrap:wrap;">
+                        {{-- chips are built from the customer types found in Duke's data --}}
+                        <span class="ef-sortbar" id="evTypeChips" style="flex-wrap:wrap;">
                             <button type="button" class="ef-chip active" data-ev-type="ALL">All</button>
-                            <button type="button" class="ef-chip" data-ev-type="DISTRIBUTOR">Distributor</button>
-                            <button type="button" class="ef-chip" data-ev-type="CUSTOMER">Customer</button>
-                            <button type="button" class="ef-chip" data-ev-type="RETAILER">Retailer</button>
-                            <button type="button" class="ef-chip" data-ev-type="MECHANIC">Mechanic</button>
-                            <button type="button" class="ef-chip" data-ev-type="GARAGE">Garage</button>
-                            <button type="button" class="ef-chip" data-ev-type="WORKSHOP">Workshop</button>
                         </span>
                     </div>
                     <div class="ef-evctl">
@@ -1913,6 +1903,7 @@
                     Workshops: ['ti-hammer', 'rgba(18,209,142,.12)', '#16a34a', '#86efac']
                 };
                 const wrap = document.getElementById('efBreakdown');
+                if (!rows.length) { wrap.innerHTML = '<div class="ef-card" style="grid-column:1/-1;padding:18px;text-align:center;color:var(--txt3);">No data</div>'; return; }
                 wrap.innerHTML = rows.map((row, i) => {
                     const m = meta[row.type] || ['ti-user', 'rgba(59,130,246,.14)', '#2563eb', '#93c5fd'];
                     return `<div class="ef-card ef-ccard ef-reveal" style="--d:${(i * .07 + .05).toFixed(2)}s">
@@ -3301,9 +3292,26 @@
             };
             let visitData = null;
             let visitType = 'ALL';
-            const visitTypeLabel = { ALL: 'All customers', DISTRIBUTOR: 'Distributors', CUSTOMER: 'Customers', RETAILER: 'Retailers', MECHANIC: 'Mechanics', GARAGE: 'Garages', WORKSHOP: 'Workshops' };
+            // visit types come from Duke's data (server sends the list); labels are derived from the type code
+            const typeTitle = t => String(t || '').replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+            const typePlural = t => t === 'ALL' ? 'All customers' : (s => /s$/i.test(s) ? s : s + 's')(typeTitle(t));
+            const visitTypeLabel = new Proxy({}, { get: (_, t) => typePlural(String(t)) });
+            // (re)build a chip bar: All + one chip per type; keeps the selection when that type still exists
+            const buildTypeChips = (barId, attr, types, current) => {
+                const bar = document.getElementById(barId);
+                const list = (types || []).filter(Boolean);
+                const sel = current === 'ALL' || list.includes(current) ? current : 'ALL';
+                const key = list.join('|');
+                if (bar.dataset.types !== key) {
+                    bar.dataset.types = key;
+                    bar.innerHTML = ['ALL'].concat(list).map(t => `<button type="button" class="ef-chip" ${attr}="${esc(t)}">${t === 'ALL' ? 'All' : esc(typeTitle(t))}</button>`).join('');
+                }
+                bar.querySelectorAll(`[${attr}]`).forEach(b => b.classList.toggle('active', b.getAttribute(attr) === sel));
+                return sel;
+            };
             const renderVisits = () => {
                 const v = visitData || {};
+                visitType = buildTypeChips('visitTypeChips', 'data-visit-type', v.types, visitType);
                 const t = (v.totals || {})[visitType] || { visits: 0, unique: 0, new: 0 };
                 const q = key => document.querySelector(`[data-visit="${key}"]`);
                 countUp(q('visits'), t.visits, compact);
@@ -3335,11 +3343,12 @@
                     }
                 });
             };
-            document.querySelectorAll('[data-visit-type]').forEach(btn => btn.addEventListener('click', () => {
-                document.querySelectorAll('[data-visit-type]').forEach(b => b.classList.toggle('active', b === btn));
-                visitType = btn.dataset.visitType;
+            document.getElementById('visitTypeChips').addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-visit-type]');
+                if (!btn) return;
+                visitType = buildTypeChips('visitTypeChips', 'data-visit-type', (visitData || {}).types, btn.dataset.visitType);
                 if (visitData) renderVisits();
-            }));
+            });
             // ---- Employee-wise visits (own date filter, single day allowed) ----
             const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
             const evFrom = document.getElementById('evFrom');
@@ -3359,7 +3368,8 @@
             const renderEmpVisits = () => {
                 const d = ev.data || {};
                 const zero = { visits: 0, unique: 0, new: 0 };
-                const typeKeys = ['DISTRIBUTOR', 'CUSTOMER', 'RETAILER', 'MECHANIC', 'GARAGE', 'WORKSHOP', 'OTHER'];
+                ev.type = buildTypeChips('evTypeChips', 'data-ev-type', d.types, ev.type);
+                const typeKeys = (d.types || []).concat('OTHER');
                 const all = (d.employees || []).map(e => Object.assign({
                     name: e.name, code: e.code,
                     // per-type split of this employee's visits (shown when "All" is selected)
@@ -3430,7 +3440,7 @@
                                 afterBody: items => {
                                     const r = active[items[0]?.dataIndex];
                                     if (!r || !r.unique) return '';
-                                    const typeName = t => t === 'OTHER' ? 'Other' : t.charAt(0) + t.slice(1).toLowerCase();
+                                    const typeName = t => typeTitle(t);
                                     const lines = [`${(r.visits / r.unique).toFixed(1)} visits / customer`];
                                     if (r.byType.length) {
                                         lines.push('', 'By customer type:');
@@ -3483,11 +3493,12 @@
                 setEvRange('custom');
                 loadEmpVisits();
             }));
-            document.querySelectorAll('[data-ev-type]').forEach(btn => btn.addEventListener('click', () => {
-                document.querySelectorAll('[data-ev-type]').forEach(b => b.classList.toggle('active', b === btn));
-                ev.type = btn.dataset.evType;
+            document.getElementById('evTypeChips').addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-ev-type]');
+                if (!btn) return;
+                ev.type = buildTypeChips('evTypeChips', 'data-ev-type', (ev.data || {}).types, btn.dataset.evType);
                 if (ev.data) renderEmpVisits();
-            }));
+            });
             document.querySelectorAll('[data-ev-sort]').forEach(btn => btn.addEventListener('click', () => {
                 document.querySelectorAll('[data-ev-sort]').forEach(b => b.classList.toggle('active', b === btn));
                 ev.sort = btn.dataset.evSort;
