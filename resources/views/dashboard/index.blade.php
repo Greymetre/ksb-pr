@@ -1516,7 +1516,7 @@
                     <div class="ef-legend"><span class="ef-legitem"><span class="ef-legsq" style="background:linear-gradient(#a5b4fc,#4f46e5);"></span>Total visits</span><span class="ef-legitem"><span class="ef-legsq" style="background:#0891b2;border-radius:50%;"></span>Unique customers visited</span><span class="ef-legitem"><span class="ef-legsq" style="background:#db2777;border-radius:50%;"></span>New customers registered</span></div>
                     <div class="ef-empty" data-empty="empVisits">No visits found for this period</div>
                     <div class="ef-canvas tall"><canvas id="empVisits"></canvas></div>
-                    <div class="ef-note" style="margin-top:8px;"><i class="ti ti-info-circle"></i> Visits = all check-ins by the team. New customers registered = secondary customers created in the selected period by the team, counted on their registration date.</div>
+                    <div class="ef-note" style="margin-top:8px;"><i class="ti ti-info-circle"></i> Visits = all check-ins by the team. Types = Duke customer types. New customers registered = customers created by the team in the selected period, counted on their registration date.</div>
                 </div>
 
                 <div class="ef-card ef-chart ef-reveal" id="evCard" style="--d:.08s;margin-bottom:12px;">
@@ -3294,8 +3294,10 @@
             let visitType = 'ALL';
             // visit types come from Duke's data (server sends the list); labels are derived from the type code
             const typeTitle = t => String(t || '').replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
-            const typePlural = t => t === 'ALL' ? 'All customers' : (s => /s$/i.test(s) ? s : s + 's')(typeTitle(t));
-            const visitTypeLabel = new Proxy({}, { get: (_, t) => typePlural(String(t)) });
+            // Duke labels (customer type names etc.) arrive with the data as typeLabels
+            const typeLabels = {};
+            const labelOf = t => t === 'ALL' ? 'All types' : (t === 'OTHER' ? 'Other' : (typeLabels[t] || typeTitle(t)));
+            const visitTypeLabel = new Proxy({}, { get: (_, t) => labelOf(String(t)) });
             // (re)build a chip bar: All + one chip per type; keeps the selection when that type still exists
             const buildTypeChips = (barId, attr, types, current) => {
                 const bar = document.getElementById(barId);
@@ -3304,13 +3306,14 @@
                 const key = list.join('|');
                 if (bar.dataset.types !== key) {
                     bar.dataset.types = key;
-                    bar.innerHTML = ['ALL'].concat(list).map(t => `<button type="button" class="ef-chip" ${attr}="${esc(t)}">${t === 'ALL' ? 'All' : esc(typeTitle(t))}</button>`).join('');
+                    bar.innerHTML = ['ALL'].concat(list).map(t => `<button type="button" class="ef-chip" ${attr}="${esc(t)}">${t === 'ALL' ? 'All' : esc(labelOf(t))}</button>`).join('');
                 }
                 bar.querySelectorAll(`[${attr}]`).forEach(b => b.classList.toggle('active', b.getAttribute(attr) === sel));
                 return sel;
             };
             const renderVisits = () => {
                 const v = visitData || {};
+                Object.assign(typeLabels, v.typeLabels || {});
                 visitType = buildTypeChips('visitTypeChips', 'data-visit-type', v.types, visitType);
                 const t = (v.totals || {})[visitType] || { visits: 0, unique: 0, new: 0 };
                 const q = key => document.querySelector(`[data-visit="${key}"]`);
@@ -3368,6 +3371,7 @@
             const renderEmpVisits = () => {
                 const d = ev.data || {};
                 const zero = { visits: 0, unique: 0, new: 0 };
+                Object.assign(typeLabels, d.typeLabels || {});
                 ev.type = buildTypeChips('evTypeChips', 'data-ev-type', d.types, ev.type);
                 const typeKeys = (d.types || []).concat('OTHER');
                 const all = (d.employees || []).map(e => Object.assign({
@@ -3440,7 +3444,7 @@
                                 afterBody: items => {
                                     const r = active[items[0]?.dataIndex];
                                     if (!r || !r.unique) return '';
-                                    const typeName = t => typeTitle(t);
+                                    const typeName = t => labelOf(t);
                                     const lines = [`${(r.visits / r.unique).toFixed(1)} visits / customer`];
                                     if (r.byType.length) {
                                         lines.push('', 'By customer type:');
