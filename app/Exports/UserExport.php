@@ -40,9 +40,8 @@ class UserExport implements FromCollection, WithHeadings, ShouldAutoSize, WithMa
                 if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('Sub_Admin')) {
                     $query->whereIn('id', $this->userids);
                 }
-                if ($this->active && !empty($this->active)) {
-                    $query->where('active', $this->active);
-                }
+                // export always contains active users only
+                $query->where('active', 'Y');
                 if ($this->division_id && !empty($this->division_id)) {
                     $query->where('division_id', $this->division_id);
                 }

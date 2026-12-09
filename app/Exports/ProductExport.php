@@ -30,9 +30,8 @@ class ProductExport implements FromCollection,WithHeadings,ShouldAutoSize,WithMa
         if($this->category_id && !empty($this->category_id)){
             $data->where('category_id', $this->category_id);
         }
-        if($this->active && !empty($this->active)){
-            $data->where('active', $this->active);
-        }
+        // export always contains active products only
+        $data->where('active', 'Y');
         $data = $data->latest()->get();
 
         // Odoo cost price (standard_price) per Odoo product id
