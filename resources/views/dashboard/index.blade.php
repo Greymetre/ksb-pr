@@ -854,9 +854,9 @@
             <div class="ef-top">
                 <div class="ef-tabs" id="efMainTabs" role="tablist">
                     <span class="ef-ink" aria-hidden="true"></span>
-                    <button type="button" class="ef-mtab active" data-group="sales"><i class="ti ti-chart-line"></i>Sales</button>
+                    <button type="button" class="ef-mtab active" data-group="employees" data-tab="employees"><i class="ti ti-users"></i>Employees</button>
+                    <button type="button" class="ef-mtab" data-group="sales"><i class="ti ti-chart-line"></i>Sales</button>
                     <button type="button" class="ef-mtab" data-group="product"><i class="ti ti-package"></i>Product</button>
-                    <button type="button" class="ef-mtab" data-group="employees" data-tab="employees"><i class="ti ti-users"></i>Employees</button>
                     <!-- <button type="button" class="ef-tab" data-tab="heatmap"><i class="ti ti-map"></i>Customer Map</button> -->
                 </div>
                 <div class="ef-filters">
@@ -907,13 +907,13 @@
             </div>
 
             <div class="ef-subbar">
-                <div class="ef-subtabs" data-group="sales">
-                    <button type="button" class="ef-tab active" data-tab="secondary"><i class="ti ti-trending-up"></i>Secondary Sales</button>
-                    <button type="button" class="ef-tab" data-tab="primary"><i class="ti ti-chart-bar"></i>Primary Sales</button>
+                <div class="ef-subtabs" data-group="sales" hidden>
+                    <button type="button" class="ef-tab active" data-tab="primary"><i class="ti ti-chart-bar"></i>Primary Sales</button>
+                    <button type="button" class="ef-tab" data-tab="secondary"><i class="ti ti-trending-up"></i>Secondary Sales</button>
                 </div>
                 <div class="ef-subtabs" data-group="product" hidden>
-                    <button type="button" class="ef-tab active" data-tab="product" data-panel="product"><i class="ti ti-package"></i>Secondary Product</button>
-                    <button type="button" class="ef-tab" data-tab="productPrimary" data-panel="product"><i class="ti ti-package-import"></i>Primary Product</button>
+                    <button type="button" class="ef-tab active" data-tab="productPrimary" data-panel="product"><i class="ti ti-package-import"></i>Primary Product</button>
+                    <button type="button" class="ef-tab" data-tab="product" data-panel="product"><i class="ti ti-package"></i>Secondary Product</button>
                 </div>
                 <div class="ef-subbar-r">
                     <div id="efCustomDates" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -929,7 +929,7 @@
             <div id="efLoading" class="ef-state">Loading dashboard data...</div>
             <div id="efError" class="ef-state error"></div>
 
-            <div id="ef-secondary" class="ef-panel active">
+            <div id="ef-secondary" class="ef-panel">
                 <div class="ef-hero ef-reveal">
                     <span class="ef-hero-orb"></span>
                     <div class="ef-hero-main">
@@ -1409,7 +1409,7 @@
                 </div>
             </div>
 
-            <div id="ef-employees" class="ef-panel">
+            <div id="ef-employees" class="ef-panel active">
                 <div class="ef-hero cyan ef-reveal">
                     <span class="ef-hero-orb"></span>
                     <div class="ef-hero-main">
@@ -1622,7 +1622,7 @@
             const charts = {};
             const colors = ['#3b82f6','#7c3aed','#16a34a','#ea580c','#d97706','#f43f5e','#06b6d4','#84cc16','#a855f7','#7d8fbf'];
             const efFy = document.getElementById('efFy');
-            const state = { fy: efFy ? efFy.value : '', filterType: 'MTD', fromDate: document.getElementById('efFrom').value, toDate: document.getElementById('efTo').value, zoneId: document.getElementById('efZone').value, activeTab: 'secondary', loaded: { secondary: false, product: false, productPrimary: false, primary: false, employees: false } };
+            const state = { fy: efFy ? efFy.value : '', filterType: 'MTD', fromDate: document.getElementById('efFrom').value, toDate: document.getElementById('efTo').value, zoneId: document.getElementById('efZone').value, activeTab: 'employees', loaded: { secondary: false, product: false, productPrimary: false, primary: false, employees: false } };
             const loading = document.getElementById('efLoading');
             const error = document.getElementById('efError');
             const periodTag = document.getElementById('efPeriodTag');
@@ -3674,7 +3674,7 @@
                 renderEmpChart();
             }));
             // ---- Data loading: per tab+filter client cache, stale-response guard, background prefetch ----
-            const renderers = { secondary: renderSecondary, product: renderProduct, productPrimary: renderProduct, primary: renderPrimary, employees: renderEmployees };
+            const renderers = { employees: renderEmployees, primary: renderPrimary, secondary: renderSecondary, productPrimary: renderProduct, product: renderProduct };
             // Secondary Product / Primary Product share one panel: remember which tab drew it last
             const panelOf = (tab) => (document.querySelector(`.ef-tab[data-tab="${tab}"]`)?.dataset.panel) || tab;
             const panelShownBy = {};
