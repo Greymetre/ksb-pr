@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Concerns;
 
 use Carbon\Carbon;
+use App\Support\TaskStatus;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -212,6 +213,12 @@ trait DukeDashboard
     public function dukeEmployeeVisits(Request $request)
     {
         return $this->dukeCachedJson($request, 'employee-visits', 120, fn () => $this->dukeEmployeeVisitsData($request), fn () => $this->dukeEmptyEmployeeVisits($request));
+    }
+
+    /** Team tasks for the Employees tab. Params: filterType, fy, fromDate, toDate, zoneId. */
+    public function dukeEmployeeTasks(Request $request)
+    {
+        return $this->dukeCachedJson($request, 'employee-tasks', 120, fn () => $this->dukeEmployeeTasksData($request), fn () => $this->dukeEmptyEmployeeTasks($request));
     }
 
     /* ------------------------------------------------------------------ */
@@ -1482,12 +1489,13 @@ trait DukeDashboard
 
     /**
      * Active employee users (users holding a customer role are not employees).
-     * Limited to the Sales & Marketing department(s) when Duke has one, otherwise every employee.
+     * Limited to the Sales & Marketing department(s) when Duke has one, otherwise every employee;
+     * $allDepartments keeps every department (tasks are assigned across departments).
      */
-    private function dukeEmployeeUsers(?int $zoneId)
+    private function dukeEmployeeUsers(?int $zoneId, bool $allDepartments = false)
     {
         $customerRoleIds = (array) config('constants.customer_roles', []);
-        $departmentIds = $this->dukeSalesDepartmentIds();
+        $departmentIds = $allDepartments ? [] : $this->dukeSalesDepartmentIds();
 
         return DB::table('users')
             ->where('active', 'Y')
@@ -1904,6 +1912,162 @@ trait DukeDashboard
         }
 
         return ['granularity' => $daily ? 'day' : 'month', 'types' => $types, 'typeLabels' => $typeLabels, 'buckets' => array_values($rows), 'totals' => $totals];
+    }
+
+    /* ------------------------------------------------------------------ */
+    /*  Employees tab: tasks (Duke task module)                            */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Task summary of the team, from Duke's own task module (tasks + task_assignments) and its status
+     * flow (App\Support\TaskStatus): open / overdue / due today right now, and assigned / completed in
+     * the selected period. Tasks of employees in the viewer's scope and zone, any department.
+     */
+    private function dukeEmployeeTasksData(Request $request): array
+    {
+        [$fromdate, $todate] = $this->dukePeriod($request);
+        $out = $this->dukeEmptyEmployeeTasks($request);
+        if (!$this->dukeHasTable('tasks') || !$this->dukeHasTable('task_assignments') || !$this->dukeHasColumn('tasks', 'task_status')) {
+            return $out;
+        }
+        $users = $this->dukeEmployeeUsers($this->dukeZoneId($request), true)->keyBy('id');
+        if ($users->isEmpty()) {
+            return $out;
+        }
+
+        $sql = fn (string $v) => "'" . str_replace("'", "''", $v) . "'";
+        $activeIn = implode(',', array_map($sql, TaskStatus::ACTIVE));
+        $due = $this->dukeHasColumn('tasks', 'due_datetime') ? 't.due_datetime' : 'NULL';
+        $done = $this->dukeHasColumn('tasks', 'completed_at') ? 't.completed_at' : 'NULL';
+        $assignedAt = $this->dukeHasColumn('task_assignments', 'created_at') ? 'ta.created_at' : 't.created_at';
+        $completed = $sql(TaskStatus::COMPLETED);
+        $inProgress = $sql(TaskStatus::IN_PROGRESS);
+        $onHold = $sql(TaskStatus::ON_HOLD);
+        $pendingApproval = $sql(TaskStatus::PENDING_APPROVAL);
+        $now = Carbon::now()->toDateTimeString();
+        $from = $fromdate . ' 00:00:00';
+        $to = $todate . ' 23:59:59';
+
+        $base = fn () => DB::table('task_assignments as ta')
+            ->join('tasks as t', 't.id', '=', 'ta.task_id')
+            ->whereIn('ta.user_id', $users->keys()->all())
+            ->when($this->dukeHasColumn('tasks', 'deleted_at'), fn ($q) => $q->whereNull('t.deleted_at'))
+            ->when($this->dukeHasColumn('task_assignments', 'deleted_at'), fn ($q) => $q->whereNull('ta.deleted_at'));
+
+        // a task with several assignees counts once in the team totals, once for each assignee per employee
+        $sums = "COUNT(DISTINCT CASE WHEN t.task_status IN ({$activeIn}) THEN t.id END) AS open,
+            COUNT(DISTINCT CASE WHEN t.task_status IN ({$activeIn}) AND {$due} < ? THEN t.id END) AS overdue,
+            COUNT(DISTINCT CASE WHEN t.task_status IN ({$activeIn}) AND DATE({$due}) = ? THEN t.id END) AS due_today,
+            COUNT(DISTINCT CASE WHEN t.task_status = {$inProgress} THEN t.id END) AS in_progress,
+            COUNT(DISTINCT CASE WHEN t.task_status = {$onHold} THEN t.id END) AS on_hold,
+            COUNT(DISTINCT CASE WHEN t.task_status = {$pendingApproval} THEN t.id END) AS pending_approval,
+            COUNT(DISTINCT CASE WHEN {$assignedAt} BETWEEN ? AND ? THEN t.id END) AS assigned,
+            COUNT(DISTINCT CASE WHEN t.task_status = {$completed} AND {$done} BETWEEN ? AND ? THEN t.id END) AS completed,
+            COUNT(DISTINCT CASE WHEN t.task_status = {$completed} AND {$done} BETWEEN ? AND ? AND {$due} IS NOT NULL THEN t.id END) AS completed_with_due,
+            COUNT(DISTINCT CASE WHEN t.task_status = {$completed} AND {$done} BETWEEN ? AND ? AND {$due} IS NOT NULL AND {$done} <= {$due} THEN t.id END) AS on_time";
+        $bindings = [$now, substr($now, 0, 10), $from, $to, $from, $to, $from, $to, $from, $to];
+        $ints = fn ($row) => array_map('intval', (array) $row);
+
+        $out['totals'] = array_merge($out['totals'], $ints($base()->selectRaw($sums, $bindings)->first()));
+
+        // status mix: tasks open / waiting right now, and tasks assigned in the period by their current status
+        $mix = function ($rows) {
+            $counts = array_fill_keys(TaskStatus::ALL, 0);
+            foreach ($rows as $r) {
+                $status = TaskStatus::normalize($r->st) ?? 'Other';
+                $counts[$status] = ($counts[$status] ?? 0) + (int) $r->n;
+            }
+            return collect($counts)->map(fn ($n, $label) => ['label' => $label, 'value' => $n])->values();
+        };
+        $out['nowMix'] = $mix($base()
+            ->whereNotIn('t.task_status', TaskStatus::FINAL)
+            ->selectRaw('t.task_status as st, COUNT(DISTINCT t.id) as n')
+            ->groupBy('t.task_status')
+            ->get())->filter(fn ($r) => !in_array($r['label'], TaskStatus::FINAL, true))->values();
+        $out['periodMix'] = $mix($base()
+            ->whereBetween(DB::raw($assignedAt), [$from, $to])
+            ->selectRaw('t.task_status as st, COUNT(DISTINCT t.id) as n')
+            ->groupBy('t.task_status')
+            ->get());
+
+        // per employee
+        $out['employees'] = $base()
+            ->selectRaw('ta.user_id as uid, ' . $sums, $bindings)
+            ->groupBy('ta.user_id')
+            ->get()
+            ->map(function ($r) use ($users, $ints) {
+                $user = $users->get($r->uid);
+                $row = $ints($r);
+                unset($row['uid']);
+                $name = trim((string) ($user->name ?? ''));
+                return ['id' => (int) $r->uid, 'name' => $name !== '' ? $name : ('User #' . $r->uid), 'code' => trim((string) ($user->employee_codes ?? ''))] + $row;
+            })
+            ->filter(fn ($r) => $r['open'] + $r['pending_approval'] + $r['assigned'] + $r['completed'] > 0)
+            ->sortBy([['overdue', 'desc'], ['open', 'desc'], ['completed', 'desc']])
+            ->values();
+        $out['totals']['employees_with_tasks'] = $out['employees']->count();
+        $out['totals']['employees_overdue'] = $out['employees']->where('overdue', '>', 0)->count();
+
+        // departments of the open work
+        if ($this->dukeHasColumn('tasks', 'task_department_id')) {
+            $hasDept = $this->dukeHasTable('task_departments');
+            $out['departments'] = $base()
+                ->when($hasDept, fn ($q) => $q->leftJoin('task_departments as td', 'td.id', '=', 't.task_department_id'))
+                ->selectRaw(($hasDept ? 'MAX(td.name)' : 'NULL') . ' as dname, ' . $sums, $bindings)
+                ->groupBy('t.task_department_id')
+                ->get()
+                ->map(fn ($r) => ['name' => trim((string) $r->dname) ?: 'No Department'] + array_diff_key($ints($r), ['dname' => 1]))
+                ->filter(fn ($r) => $r['open'] + $r['pending_approval'] + $r['completed'] > 0)
+                ->sortBy([['open', 'desc'], ['overdue', 'desc']])
+                ->values()
+                ->take(8);
+        }
+
+        // oldest overdue tasks first
+        if ($due !== 'NULL') {
+            $hasPriority = $this->dukeHasColumn('tasks', 'task_priority_id') && $this->dukeHasTable('task_priorities');
+            $out['overdueTasks'] = $base()
+                ->join('users as au', 'au.id', '=', 'ta.user_id')
+                ->when($hasPriority, fn ($q) => $q->leftJoin('task_priorities as tp', 'tp.id', '=', 't.task_priority_id'))
+                ->whereIn('t.task_status', TaskStatus::ACTIVE)
+                ->where('t.due_datetime', '<', $now)
+                ->selectRaw("t.id, MAX(t.title) as title, MAX(t.due_datetime) as due, MAX(t.task_status) as status, "
+                    . ($hasPriority ? 'MAX(tp.name)' : 'NULL') . " as priority, GROUP_CONCAT(DISTINCT au.name ORDER BY au.name SEPARATOR ', ') as assignees")
+                ->groupBy('t.id')
+                ->orderBy('due')
+                ->limit(8)
+                ->get()
+                ->map(fn ($r) => [
+                    'id' => (int) $r->id,
+                    'title' => trim((string) $r->title) ?: ('Task #' . $r->id),
+                    'status' => TaskStatus::normalize($r->status) ?? (string) $r->status,
+                    'priority' => trim((string) $r->priority),
+                    'assignees' => (string) $r->assignees,
+                    'due' => Carbon::parse($r->due)->format('d M Y, h:i A'),
+                    'daysLate' => (int) Carbon::parse($r->due)->startOfDay()->diffInDays(Carbon::today()),
+                ])
+                ->values();
+        }
+
+        return $out;
+    }
+
+    private function dukeEmptyEmployeeTasks(Request $request): array
+    {
+        [$fromdate, $todate, $periodLabel] = $this->dukePeriod($request);
+        $zero = array_fill_keys(['open', 'overdue', 'due_today', 'in_progress', 'on_hold', 'pending_approval', 'assigned', 'completed', 'completed_with_due', 'on_time', 'employees_with_tasks', 'employees_overdue'], 0);
+        $mix = collect(TaskStatus::ALL)->map(fn ($s) => ['label' => $s, 'value' => 0]);
+
+        return [
+            'periodLabel' => $periodLabel,
+            'filter' => compact('fromdate', 'todate'),
+            'totals' => $zero,
+            'nowMix' => $mix->filter(fn ($r) => !in_array($r['label'], TaskStatus::FINAL, true))->values(),
+            'periodMix' => $mix->values(),
+            'employees' => [],
+            'departments' => [],
+            'overdueTasks' => [],
+        ];
     }
 
     /* ------------------------------------------------------------------ */
