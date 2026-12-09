@@ -1970,26 +1970,6 @@ trait DukeDashboard
 
         $out['totals'] = array_merge($out['totals'], $ints($base()->selectRaw($sums, $bindings)->first()));
 
-        // status mix: tasks open / waiting right now, and tasks assigned in the period by their current status
-        $mix = function ($rows) {
-            $counts = array_fill_keys(TaskStatus::ALL, 0);
-            foreach ($rows as $r) {
-                $status = TaskStatus::normalize($r->st) ?? 'Other';
-                $counts[$status] = ($counts[$status] ?? 0) + (int) $r->n;
-            }
-            return collect($counts)->map(fn ($n, $label) => ['label' => $label, 'value' => $n])->values();
-        };
-        $out['nowMix'] = $mix($base()
-            ->whereNotIn('t.task_status', TaskStatus::FINAL)
-            ->selectRaw('t.task_status as st, COUNT(DISTINCT t.id) as n')
-            ->groupBy('t.task_status')
-            ->get())->filter(fn ($r) => !in_array($r['label'], TaskStatus::FINAL, true))->values();
-        $out['periodMix'] = $mix($base()
-            ->whereBetween(DB::raw($assignedAt), [$from, $to])
-            ->selectRaw('t.task_status as st, COUNT(DISTINCT t.id) as n')
-            ->groupBy('t.task_status')
-            ->get());
-
         // per employee
         $out['employees'] = $base()
             ->selectRaw('ta.user_id as uid, ' . $sums, $bindings)
@@ -2008,47 +1988,6 @@ trait DukeDashboard
         $out['totals']['employees_with_tasks'] = $out['employees']->count();
         $out['totals']['employees_overdue'] = $out['employees']->where('overdue', '>', 0)->count();
 
-        // departments of the open work
-        if ($this->dukeHasColumn('tasks', 'task_department_id')) {
-            $hasDept = $this->dukeHasTable('task_departments');
-            $out['departments'] = $base()
-                ->when($hasDept, fn ($q) => $q->leftJoin('task_departments as td', 'td.id', '=', 't.task_department_id'))
-                ->selectRaw(($hasDept ? 'MAX(td.name)' : 'NULL') . ' as dname, ' . $sums, $bindings)
-                ->groupBy('t.task_department_id')
-                ->get()
-                ->map(fn ($r) => ['name' => trim((string) $r->dname) ?: 'No Department'] + array_diff_key($ints($r), ['dname' => 1]))
-                ->filter(fn ($r) => $r['open'] + $r['pending_approval'] + $r['completed'] > 0)
-                ->sortBy([['open', 'desc'], ['overdue', 'desc']])
-                ->values()
-                ->take(8);
-        }
-
-        // oldest overdue tasks first
-        if ($due !== 'NULL') {
-            $hasPriority = $this->dukeHasColumn('tasks', 'task_priority_id') && $this->dukeHasTable('task_priorities');
-            $out['overdueTasks'] = $base()
-                ->join('users as au', 'au.id', '=', 'ta.user_id')
-                ->when($hasPriority, fn ($q) => $q->leftJoin('task_priorities as tp', 'tp.id', '=', 't.task_priority_id'))
-                ->whereIn('t.task_status', TaskStatus::ACTIVE)
-                ->where('t.due_datetime', '<', $now)
-                ->selectRaw("t.id, MAX(t.title) as title, MAX(t.due_datetime) as due, MAX(t.task_status) as status, "
-                    . ($hasPriority ? 'MAX(tp.name)' : 'NULL') . " as priority, GROUP_CONCAT(DISTINCT au.name ORDER BY au.name SEPARATOR ', ') as assignees")
-                ->groupBy('t.id')
-                ->orderBy('due')
-                ->limit(8)
-                ->get()
-                ->map(fn ($r) => [
-                    'id' => (int) $r->id,
-                    'title' => trim((string) $r->title) ?: ('Task #' . $r->id),
-                    'status' => TaskStatus::normalize($r->status) ?? (string) $r->status,
-                    'priority' => trim((string) $r->priority),
-                    'assignees' => (string) $r->assignees,
-                    'due' => Carbon::parse($r->due)->format('d M Y, h:i A'),
-                    'daysLate' => (int) Carbon::parse($r->due)->startOfDay()->diffInDays(Carbon::today()),
-                ])
-                ->values();
-        }
-
         return $out;
     }
 
@@ -2056,17 +1995,12 @@ trait DukeDashboard
     {
         [$fromdate, $todate, $periodLabel] = $this->dukePeriod($request);
         $zero = array_fill_keys(['open', 'overdue', 'due_today', 'in_progress', 'on_hold', 'pending_approval', 'assigned', 'completed', 'completed_with_due', 'on_time', 'employees_with_tasks', 'employees_overdue'], 0);
-        $mix = collect(TaskStatus::ALL)->map(fn ($s) => ['label' => $s, 'value' => 0]);
 
         return [
             'periodLabel' => $periodLabel,
             'filter' => compact('fromdate', 'todate'),
             'totals' => $zero,
-            'nowMix' => $mix->filter(fn ($r) => !in_array($r['label'], TaskStatus::FINAL, true))->values(),
-            'periodMix' => $mix->values(),
             'employees' => [],
-            'departments' => [],
-            'overdueTasks' => [],
         ];
     }
 

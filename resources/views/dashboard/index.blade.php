@@ -412,21 +412,6 @@
         @media (max-width: 640px) { .ef-tkgrid { grid-template-columns: 1fr; } }
         .ef-tklink { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: #22d3ee; padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(34,211,238,.35); background: rgba(34,211,238,.08); text-decoration: none; transition: background .2s, border-color .2s; }
         .ef-tklink:hover { background: rgba(34,211,238,.16); border-color: rgba(34,211,238,.6); color: #67e8f9; text-decoration: none; }
-        .ef-tklist { display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow-y: auto; scrollbar-width: thin; }
-        .ef-tkrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 12px; border-radius: 10px; background: var(--surface2); border: 1px solid var(--border); border-left: 3px solid #ff5d7a; }
-        .ef-tkrow .t { font-size: 12px; font-weight: 600; color: var(--txt1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .ef-tkrow .m { grid-column: 1; font-size: 10.5px; color: var(--txt3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .ef-tkrow .m i { font-size: 12px; vertical-align: -2px; margin-right: 3px; }
-        .ef-tkrow .late { grid-row: 1 / span 2; grid-column: 2; align-self: center; text-align: right; font-size: 11px; font-weight: 700; color: #ff5d7a; }
-        .ef-tkrow .late small { display: block; font-size: 9.5px; font-weight: 600; color: var(--txt3); }
-        .ef-tkpill { display: inline-block; font-size: 9.5px; font-weight: 700; padding: 1px 7px; border-radius: 20px; margin-left: 6px; color: var(--pc, #a9bce6); background: color-mix(in srgb, var(--pc, #a9bce6) 16%, transparent); vertical-align: 1px; }
-        .ef-tkdept { margin-top: 12px; border-top: 1px dashed rgba(120,160,255,.16); padding-top: 10px; display: none; }
-        .ef-tkdept .h { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--txt3); margin-bottom: 6px; }
-        .ef-tkdept .r { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 64px); gap: 8px; align-items: center; padding: 5px 6px; border-radius: 8px; font-size: 11px; color: var(--txt2); }
-        .ef-tkdept .r:hover { background: var(--surface2); }
-        .ef-tkdept .r span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--txt1); font-weight: 600; }
-        .ef-tkdept .r b { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-        .ef-tkdept .r.hd b { font-size: 9.5px; color: var(--txt3); text-transform: uppercase; letter-spacing: .05em; }
         .ef-tkinner { min-width: 100%; height: 340px; }
         .ef-evctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; padding: 8px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; }
         .ef-evctl .lbl { font-size: 10px; font-weight: 700; color: var(--txt3); text-transform: uppercase; letter-spacing: .04em; }
@@ -1597,24 +1582,6 @@
                         <div class="ef-vstat" style="--tone:#12d18e;--tone-bg:rgba(18,209,142,.12);"><span class="ef-kicon"><i class="ti ti-circle-check"></i></span><div><b data-tk="completed">0</b><span>Completed</span><small data-tk-sub="completed"></small></div></div>
                         <div class="ef-vstat" style="--tone:#12d18e;--tone-bg:rgba(18,209,142,.12);"><span class="ef-kicon"><i class="ti ti-clock-check"></i></span><div><b data-tk="on_time">0%</b><span>On-time completion</span><small data-tk-sub="on_time"></small></div></div>
                         <div class="ef-vstat" style="--tone:#ff5d7a;--tone-bg:rgba(255,93,122,.14);"><span class="ef-kicon"><i class="ti ti-users"></i></span><div><b data-tk="employees_overdue">0</b><span>Employees with overdue</span><small data-tk-sub="employees_overdue"></small></div></div>
-                    </div>
-                </div>
-                <div class="ef-g2">
-                    <div class="ef-card ef-chart ef-reveal" style="--d:.05s">
-                        <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:rgba(168,85,247,.14);color:#a855f7;"><i class="ti ti-chart-donut-3"></i></span><span>Task status<small data-tk-mix-sub>Open &amp; waiting tasks right now</small></span></span>
-                            <span class="ef-sortbar"><button type="button" class="ef-chip active" data-tk-mix="now">Right now</button><button type="button" class="ef-chip" data-tk-mix="period">Assigned in period</button></span>
-                        </div>
-                        <div class="ef-empty" data-empty="tkMix">No tasks found</div>
-                        <div class="ef-cat-wrap" id="tkMixWrap">
-                            <div class="ef-donut"><canvas id="tkMix"></canvas><div class="ef-donut-c"><b data-tk="mixTotal">0</b><span>Tasks</span></div></div>
-                            <div class="ef-seglist" id="tkMixLegend"></div>
-                        </div>
-                        <div class="ef-tkdept" id="tkDept"></div>
-                    </div>
-                    <div class="ef-card ef-chart ef-reveal" style="--d:.12s">
-                        <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:rgba(255,93,122,.14);color:#ff5d7a;"><i class="ti ti-alert-triangle"></i></span><span>Overdue tasks<small data-tk-od-sub>Oldest first &middot; open and past the due date</small></span></span></div>
-                        <div class="ef-empty" data-empty="tkOverdue">No overdue tasks</div>
-                        <div class="ef-tklist" id="tkOverdue"></div>
                     </div>
                 </div>
                 <div class="ef-card ef-chart ef-reveal" style="--d:.05s;margin-bottom:12px;">
@@ -3579,39 +3546,8 @@
                 });
             };
             // ---- Team tasks (Duke task module): follows the top period & zone filters ----
-            const tk = { data: null, mix: 'now', sort: 'overdue', seq: 0 };
-            const tkTone = { 'New': '#7d8fbf', 'Assigned': '#3b82f6', 'In Progress': '#22d3ee', 'On Hold': '#ffb547', 'Pending Approval': '#a855f7', 'Completed': '#12d18e', 'Cancelled': '#ff5d7a', 'Other': '#475569' };
+            const tk = { data: null, sort: 'overdue', seq: 0 };
             const tkPct = (part, whole) => whole ? Math.round(part / whole * 100) : 0;
-            const renderTaskMix = () => {
-                const d = tk.data || {};
-                const rows = ((tk.mix === 'period' ? d.periodMix : d.nowMix) || []).map(r => ({ label: r.label, value: Number(r.value || 0) }));
-                const total = rows.reduce((t, r) => t + r.value, 0);
-                const wrap = document.getElementById('tkMixWrap');
-                const legend = document.getElementById('tkMixLegend');
-                document.querySelector('[data-tk-mix-sub]').textContent = tk.mix === 'period' ? `Tasks assigned in ${d.periodLabel || 'the period'}, by current status` : 'Open & waiting tasks right now';
-                const emptyEl = document.querySelector('[data-empty="tkMix"]');
-                emptyEl.textContent = d.error ? 'Could not load tasks (' + d.error + ')' : (tk.mix === 'period' ? 'No tasks assigned in this period' : 'No open tasks right now');
-                if (!total) {
-                    setVisible(emptyEl, true);
-                    wrap.style.display = 'none';
-                    destroy('tkMix');
-                    legend.innerHTML = '';
-                    return;
-                }
-                setVisible(emptyEl, false);
-                wrap.style.display = 'flex';
-                document.querySelector('[data-tk="mixTotal"]').textContent = compact(total);
-                const shown = rows.filter(r => r.value > 0);
-                const max = Math.max(...shown.map(r => r.value), 1);
-                legend.innerHTML = shown.map((r, i) => `<div class="ef-segrow" data-seg="${i}" style="--i:${i};">
-                    <div class="ef-segtop"><span class="ef-segname"><span class="ef-legsq" style="background:${tkTone[r.label] || '#7d8fbf'};"></span><span>${esc(r.label)}</span></span><span class="ef-segval">${compact(r.value)}<small>${tkPct(r.value, total)}%</small></span></div>
-                    <div class="ef-segbar"><div style="width:${Math.max(r.value / max * 100, 1).toFixed(1)}%;background:${tkTone[r.label] || '#7d8fbf'};"></div></div>
-                </div>`).join('');
-                const highlight = idx => legend.querySelectorAll('.ef-segrow').forEach(el => el.classList.toggle('hl', Number(el.dataset.seg) === idx));
-                doughnut('tkMix', shown, highlight, shown.map(r => tkTone[r.label] || '#7d8fbf'));
-                charts.tkMix.options.plugins.tooltip.callbacks.label = ctx => ` ${ctx.label}: ${compact(ctx.parsed)} task${ctx.parsed === 1 ? '' : 's'} (${tkPct(ctx.parsed, total)}%)`;
-                charts.tkMix.update('none');
-            };
             const renderTaskEmployees = () => {
                 const d = tk.data || {};
                 const byName = (a, b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base', numeric: true });
@@ -3676,25 +3612,6 @@
                 sub('on_time', t.completed_with_due ? `<b>${compact(t.on_time)}</b> of ${compact(t.completed_with_due)} done by the due date` : 'No completed task with a due date');
                 sub('employees_overdue', t.employees_with_tasks ? `of <b>${compact(t.employees_with_tasks)}</b> employees with tasks` : 'No tasks assigned');
 
-                renderTaskMix();
-
-                const dept = document.getElementById('tkDept');
-                const deps = d.departments || [];
-                dept.style.display = deps.length ? 'block' : 'none';
-                dept.innerHTML = deps.length ? `<div class="h">By department</div><div class="r hd"><span></span><b>Open</b><b>Overdue</b><b>Done</b></div>` + deps.map(r => `<div class="r"><span title="${esc(r.name)}">${esc(r.name)}</span><b>${compact(r.open)}</b><b style="color:${r.overdue ? '#ff5d7a' : 'inherit'}">${compact(r.overdue)}</b><b style="color:#12d18e">${compact(r.completed)}</b></div>`).join('') : '';
-
-                const list = document.getElementById('tkOverdue');
-                const od = d.overdueTasks || [];
-                const odEmpty = document.querySelector('[data-empty="tkOverdue"]');
-                odEmpty.textContent = d.error ? 'Could not load tasks (' + d.error + ')' : 'No overdue tasks';
-                setVisible(odEmpty, !od.length);
-                document.querySelector('[data-tk-od-sub]').textContent = t.overdue > od.length ? `Oldest ${od.length} of ${compact(t.overdue)} · open and past the due date` : 'Oldest first · open and past the due date';
-                list.innerHTML = od.map(r => `<div class="ef-tkrow">
-                    <div class="t" title="${esc(r.title)}">${esc(r.title)}<span class="ef-tkpill" style="--pc:${tkTone[r.status] || '#a9bce6'}">${esc(r.status)}</span>${r.priority ? `<span class="ef-tkpill">${esc(r.priority)}</span>` : ''}</div>
-                    <div class="m"><i class="ti ti-user"></i>${esc(r.assignees || '-')} &middot; <i class="ti ti-calendar"></i>Due ${esc(r.due)}</div>
-                    <div class="late">${r.daysLate > 0 ? `${r.daysLate} day${r.daysLate > 1 ? 's' : ''}<small>late</small>` : 'Today<small>past due time</small>'}</div>
-                </div>`).join('');
-
                 renderTaskEmployees();
             };
             const loadEmpTasks = async () => {
@@ -3709,11 +3626,6 @@
                 }
                 renderTasks();
             };
-            document.querySelectorAll('[data-tk-mix]').forEach(btn => btn.addEventListener('click', () => {
-                document.querySelectorAll('[data-tk-mix]').forEach(b => b.classList.toggle('active', b === btn));
-                tk.mix = btn.dataset.tkMix;
-                if (tk.data) renderTaskMix();
-            }));
             document.querySelectorAll('[data-tk-sort]').forEach(btn => btn.addEventListener('click', () => {
                 document.querySelectorAll('[data-tk-sort]').forEach(b => b.classList.toggle('active', b === btn));
                 tk.sort = btn.dataset.tkSort;
