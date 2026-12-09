@@ -290,6 +290,26 @@ Route::group(['middleware' => ['auth', 'resource.permission']], function () {
     Route::post('salesSummaryData', [DashboardController::class, 'salesSummaryData']);
     Route::post('activityDashboardCount', [DashboardController::class, 'activityDashboardCount']);
     Route::post('secondarySalesKpiData', [DashboardController::class, 'secondarySalesKpiData']);
+    // Dashboard tabs (Sales / Product / Employees) - JSON
+    Route::get('dashboard/secondary-sales', [DashboardController::class, 'dukeSecondarySalesDashboard'])->name('dashboard.secondary-sales');
+    Route::get('dashboard/secondary-states/search', [DashboardController::class, 'dukeSecondaryStateSearch'])->name('dashboard.secondary-states.search');
+    Route::get('dashboard/secondary-states/trend', [DashboardController::class, 'dukeSecondaryStateTrend'])->name('dashboard.secondary-states.trend');
+    Route::get('dashboard/products', [DashboardController::class, 'dukeProductDashboard'])->name('dashboard.products');
+    Route::get('dashboard/products/search', [DashboardController::class, 'dukeProductSearch'])->name('dashboard.products.search');
+    Route::get('dashboard/products/trend', [DashboardController::class, 'dukeProductTrend'])->name('dashboard.products.trend');
+    Route::get('dashboard/products/states', [DashboardController::class, 'dukeProductStates'])->name('dashboard.products.states');
+    Route::get('dashboard/primary-products', [DashboardController::class, 'dukePrimaryProductDashboard'])->name('dashboard.primary-products');
+    Route::get('dashboard/distributors/search', [DashboardController::class, 'dukeDistributorSearch'])->name('dashboard.distributors.search');
+    Route::get('dashboard/distributors/trend', [DashboardController::class, 'dukeDistributorTrend'])->name('dashboard.distributors.trend');
+    Route::get('dashboard/segments/search', [DashboardController::class, 'dukeSegmentSearch'])->name('dashboard.segments.search');
+    Route::get('dashboard/segments/trend', [DashboardController::class, 'dukeSegmentTrend'])->name('dashboard.segments.trend');
+    Route::get('dashboard/primary-sales', [DashboardController::class, 'dukePrimarySalesDashboard'])->name('dashboard.primary-sales');
+    Route::get('dashboard/primary-states/search', [DashboardController::class, 'dukePrimaryStateSearch'])->name('dashboard.primary-states.search');
+    Route::get('dashboard/primary-states/trend', [DashboardController::class, 'dukePrimaryStateTrend'])->name('dashboard.primary-states.trend');
+    Route::get('dashboard/employees', [DashboardController::class, 'dukeEmployeesDashboard'])->name('dashboard.employees');
+    Route::get('dashboard/employee-visits', [DashboardController::class, 'dukeEmployeeVisits'])->name('dashboard.employee-visits');
+    Route::get('dashboard/employees/search', [DashboardController::class, 'dukeEmployeeSearch'])->name('dashboard.employees.search');
+    Route::get('dashboard/employees/trend', [DashboardController::class, 'dukeEmployeeTrend'])->name('dashboard.employees.trend');
 
     // Secondary Sales Dashboard
     Route::get('secondary_dashboard/sales', [DashboardController::class, 'secondary_dashboard_sales'])->name('secondary_dashboard.sales');
