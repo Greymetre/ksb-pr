@@ -37,6 +37,12 @@ trait DukeDashboard
         return ['RETAILER', 'MECHANIC', 'GARAGE', 'WORKSHOP'];
     }
 
+    /** Visit (check-in) types: distributors, customers (dealers) and the secondary customer types. */
+    private function dukeVisitTypes(): array
+    {
+        return array_merge(['DISTRIBUTOR', 'CUSTOMER'], $this->dukeCustomerTypes());
+    }
+
     /* ------------------------------------------------------------------ */
     /*  Endpoints                                                          */
     /* ------------------------------------------------------------------ */
@@ -1480,7 +1486,7 @@ trait DukeDashboard
     private function dukeEmployeeVisitsData(Request $request): array
     {
         [$fromdate, $todate, $label] = $this->dukeVisitRange($request);
-        $types = $this->dukeCustomerTypes();
+        $types = $this->dukeVisitTypes();
         $users = $this->dukeEmployeeUsers($this->dukeZoneId($request));
         $zero = fn () => ['visits' => 0, 'unique' => 0, 'existing' => 0, 'new' => 0];
         $rows = [];
@@ -1497,24 +1503,16 @@ trait DukeDashboard
             }
         }
 
-        $typeExpr = $this->dukeTypeExpr();
-        $newExpr = 'sc.created_at BETWEEN ? AND ?' . ($this->dukeHasColumn('secondary_customers', 'created_by') ? ' AND sc.created_by = ci.user_id' : '');
-        $newBindings = [$fromdate . ' 00:00:00', $todate . ' 23:59:59'];
+        $visit = !empty($rows) ? $this->dukeVisitBase($fromdate, $todate, array_keys($rows)) : null;
+        if ($visit) {
+            ['type' => $vType, 'key' => $vKey, 'name' => $vName, 'new' => $vNew, 'bindings' => $vBind] = $visit;
 
-        if ($this->dukeHasVisits() && !empty($rows)) {
-            $visitBase = fn () => DB::table('check_in as ci')
-                ->join('secondary_customers as sc', 'sc.id', '=', 'ci.entity_id')
-                ->where('ci.entity_type', 'secondary_customer')
-                ->whereBetween('ci.checkin_date', [$fromdate, $todate])
-                ->whereIn('ci.user_id', array_keys($rows))
-                ->when($this->dukeHasColumn('check_in', 'deleted_at'), fn ($q) => $q->whereNull('ci.deleted_at'));
-
-            $stats = $visitBase()
-                ->selectRaw("ci.user_id, {$typeExpr} as ctype, COUNT(*) as visits, COUNT(DISTINCT ci.entity_id) as uniq, COUNT(DISTINCT CASE WHEN {$newExpr} THEN NULL ELSE ci.entity_id END) as existing", $newBindings)
+            $stats = ($visit['query'])()
+                ->selectRaw("ci.user_id, {$vType} as ctype, COUNT(*) as visits, COUNT(DISTINCT {$vKey}) as uniq, COUNT(DISTINCT CASE WHEN {$vNew} THEN NULL ELSE {$vKey} END) as existing", $vBind)
                 ->groupBy('ci.user_id', 'ctype')
                 ->get();
             foreach ($stats as $r) {
-                if (!isset($rows[$r->user_id])) {
+                if (!isset($rows[$r->user_id], $rows[$r->user_id][$r->ctype])) {
                     continue;
                 }
                 foreach (['visits' => (int) $r->visits, 'unique' => (int) $r->uniq, 'existing' => (int) $r->existing] as $k => $v) {
@@ -1523,9 +1521,9 @@ trait DukeDashboard
                 }
             }
 
-            $repeats = $visitBase()
-                ->selectRaw("ci.user_id, ci.entity_id, MAX(sc.shop_name) as shop_name, MAX(sc.owner_name) as owner_name, MAX({$typeExpr}) as ctype, COUNT(*) as visits, MAX(CASE WHEN {$newExpr} THEN 1 ELSE 0 END) as is_new", $newBindings)
-                ->groupBy('ci.user_id', 'ci.entity_id')
+            $repeats = ($visit['query'])()
+                ->selectRaw("ci.user_id, {$vKey} as ekey, MAX({$vName}) as ename, MAX({$vType}) as ctype, COUNT(*) as visits, MAX(CASE WHEN {$vNew} THEN 1 ELSE 0 END) as is_new", $vBind)
+                ->groupBy('ci.user_id', 'ekey')
                 ->havingRaw('COUNT(*) > 1')
                 ->orderByDesc('visits')
                 ->get();
@@ -1534,7 +1532,7 @@ trait DukeDashboard
                     continue;
                 }
                 $rows[$r->user_id]['repeats'][] = [
-                    'name' => trim((string) ($r->shop_name ?: $r->owner_name)) ?: ('Customer #' . $r->entity_id),
+                    'name' => trim((string) $r->ename) ?: ('Customer #' . substr(strrchr((string) $r->ekey, ':') ?: '', 1)),
                     'type' => $r->ctype,
                     'visits' => (int) $r->visits,
                     'isNew' => (bool) $r->is_new,
@@ -1551,7 +1549,7 @@ trait DukeDashboard
                 if (!isset($rows[$r->user_id])) {
                     continue;
                 }
-                $rows[$r->user_id][$r->ctype]['new'] += (int) $r->new_cust;
+                $rows[$r->user_id][$r->ctype]['new'] = ($rows[$r->user_id][$r->ctype]['new'] ?? 0) + (int) $r->new_cust;
                 $rows[$r->user_id]['ALL']['new'] += (int) $r->new_cust;
             }
         }
@@ -1580,13 +1578,89 @@ trait DukeDashboard
         return [$from->toDateString(), $to->toDateString(), $label];
     }
 
-    /** check_in rows point to secondary customers through entity_type / entity_id. */
-    private function dukeHasVisits(): bool
+    /**
+     * check_in rows of the given employees between the dates, for every visited entity:
+     * entity_type 'distributor' / 'secondary_customer' / 'customer' (legacy rows: entity_type empty + customer_id).
+     * Returns null when there is no check_in table, else
+     * ['query' => fn () => Builder, 'type' => SQL, 'key' => SQL, 'name' => SQL, 'new' => SQL, 'bindings' => [...]].
+     */
+    private function dukeVisitBase(string $fromdate, string $todate, $userIds): ?array
     {
-        return $this->dukeHasTable('check_in')
-            && $this->dukeHasTable('secondary_customers')
-            && $this->dukeHasColumn('check_in', 'entity_type')
-            && $this->dukeHasColumn('check_in', 'entity_id');
+        if (!$this->dukeHasTable('check_in') || collect($userIds)->isEmpty()) {
+            return null;
+        }
+        $hasEntity = $this->dukeHasColumn('check_in', 'entity_type') && $this->dukeHasColumn('check_in', 'entity_id');
+        $hasCustId = $this->dukeHasColumn('check_in', 'customer_id');
+        if (!$hasEntity && !$hasCustId) {
+            return null;
+        }
+        $etype = $hasEntity ? "COALESCE(NULLIF(ci.entity_type, ''), 'customer')" : "'customer'";
+        $eid = $hasEntity && $hasCustId ? 'COALESCE(ci.entity_id, ci.customer_id)' : ($hasEntity ? 'ci.entity_id' : 'ci.customer_id');
+        $custId = $hasCustId ? ($hasEntity ? 'COALESCE(ci.customer_id, ci.entity_id)' : 'ci.customer_id') : 'ci.entity_id';
+
+        $joinSc = $hasEntity && $this->dukeHasTable('secondary_customers');
+        $joinMd = $hasEntity && $this->dukeHasTable('master_distributors');
+        $joinCu = $this->dukeHasTable('customers');
+
+        $names = [];
+        if ($joinSc) {
+            foreach (['shop_name', 'owner_name'] as $c) {
+                if ($this->dukeHasColumn('secondary_customers', $c)) {
+                    $names[] = "NULLIF(TRIM(sc.{$c}), '')";
+                }
+            }
+        }
+        if ($joinMd) {
+            foreach (['trade_name', 'legal_name'] as $c) {
+                if ($this->dukeHasColumn('master_distributors', $c)) {
+                    $names[] = "NULLIF(TRIM(md.{$c}), '')";
+                }
+            }
+        }
+        if ($joinCu) {
+            if ($this->dukeHasColumn('customers', 'name')) {
+                $names[] = "NULLIF(TRIM(cu.name), '')";
+            }
+            if ($this->dukeHasColumn('customers', 'first_name') && $this->dukeHasColumn('customers', 'last_name')) {
+                $names[] = "NULLIF(TRIM(CONCAT_WS(' ', cu.first_name, cu.last_name)), '')";
+            }
+        }
+        $name = $names ? 'COALESCE(' . implode(', ', $names) . ')' : 'NULL';
+
+        $secType = $joinSc && $this->dukeHasColumn('secondary_customers', 'type')
+            ? "CASE WHEN UPPER(sc.type) IN ('" . implode("','", $this->dukeCustomerTypes()) . "') THEN UPPER(sc.type) ELSE 'OTHER' END"
+            : "'OTHER'";
+        $type = "CASE {$etype} WHEN 'distributor' THEN 'DISTRIBUTOR' WHEN 'customer' THEN 'CUSTOMER' WHEN 'secondary_customer' THEN {$secType} ELSE 'OTHER' END";
+        $key = "CONCAT({$etype}, ':', {$eid})";
+
+        // "new" = a secondary customer registered in the range (by the visiting employee when created_by is tracked)
+        $new = '1 = 0';
+        $bindings = [];
+        if ($joinSc && $this->dukeHasColumn('secondary_customers', 'created_at')) {
+            $new = "({$etype} = 'secondary_customer' AND sc.created_at BETWEEN ? AND ?"
+                . ($this->dukeHasColumn('secondary_customers', 'created_by') ? ' AND sc.created_by = ci.user_id' : '') . ')';
+            $bindings = [$fromdate . ' 00:00:00', $todate . ' 23:59:59'];
+        }
+
+        $userIds = collect($userIds)->values()->all();
+        $query = function () use ($fromdate, $todate, $userIds, $eid, $etype, $custId, $joinSc, $joinMd, $joinCu) {
+            return DB::table('check_in as ci')
+                ->when($joinSc, fn ($q) => $q->leftJoin('secondary_customers as sc', function ($j) {
+                    $j->on('sc.id', '=', 'ci.entity_id')->where('ci.entity_type', '=', 'secondary_customer');
+                }))
+                ->when($joinMd, fn ($q) => $q->leftJoin('master_distributors as md', function ($j) {
+                    $j->on('md.id', '=', 'ci.entity_id')->where('ci.entity_type', '=', 'distributor');
+                }))
+                ->when($joinCu, fn ($q) => $q->leftJoin('customers as cu', function ($j) use ($custId, $etype) {
+                    $j->on('cu.id', '=', DB::raw($custId))->whereRaw("{$etype} = 'customer'");
+                }))
+                ->whereBetween('ci.checkin_date', [$fromdate, $todate])
+                ->whereIn('ci.user_id', $userIds)
+                ->whereRaw("{$eid} IS NOT NULL")
+                ->when($this->dukeHasColumn('check_in', 'deleted_at'), fn ($q) => $q->whereNull('ci.deleted_at'));
+        };
+
+        return compact('query', 'type', 'key', 'name', 'new', 'bindings');
     }
 
     private function dukeTypeExpr(): string
@@ -1606,7 +1680,7 @@ trait DukeDashboard
     /** Secondary-customer visits by employees, split by customer type, daily up to 62 days else monthly. */
     private function dukeVisitStats(string $fromdate, string $todate, $userIds): array
     {
-        $types = $this->dukeCustomerTypes();
+        $types = $this->dukeVisitTypes();
         $daily = Carbon::parse($fromdate)->diffInDays(Carbon::parse($todate)) <= 62;
         $buckets = [];
         if ($daily) {
@@ -1632,22 +1706,16 @@ trait DukeDashboard
             $totals[$t] = $zero();
         }
 
-        if (collect($userIds)->isEmpty() || !$this->dukeHasVisits()) {
+        $visit = $this->dukeVisitBase($fromdate, $todate, $userIds);
+        if (!$visit) {
             return ['granularity' => $daily ? 'day' : 'month', 'types' => $types, 'buckets' => array_values($rows), 'totals' => $totals];
         }
 
-        $base = DB::table('check_in as ci')
-            ->join('secondary_customers as sc', 'sc.id', '=', 'ci.entity_id')
-            ->where('ci.entity_type', 'secondary_customer')
-            ->whereBetween('ci.checkin_date', [$fromdate, $todate])
-            ->whereIn('ci.user_id', collect($userIds)->all())
-            ->when($this->dukeHasColumn('check_in', 'deleted_at'), fn ($q) => $q->whereNull('ci.deleted_at'));
-        $typeExpr = $this->dukeTypeExpr();
-        $metrics = 'COUNT(*) as visits, COUNT(DISTINCT ci.entity_id) as uniq';
+        $metrics = "COUNT(*) as visits, COUNT(DISTINCT {$visit['key']}) as uniq";
         $bucketExpr = $daily ? "DATE_FORMAT(ci.checkin_date, '%Y-%m-%d')" : "DATE_FORMAT(ci.checkin_date, '%Y-%m')";
-
-        $byBucket = (clone $base)->selectRaw("{$bucketExpr} as bucket, {$typeExpr} as ctype, {$metrics}")->groupBy('bucket', 'ctype')->get();
-        $byType = (clone $base)->selectRaw("{$typeExpr} as ctype, {$metrics}")->groupBy('ctype')->get()->keyBy('ctype');
+        $byBucket = ($visit['query'])()->selectRaw("{$bucketExpr} as bucket, {$visit['type']} as ctype, {$metrics}")->groupBy('bucket', 'ctype')->get();
+        $byType = ($visit['query'])()->selectRaw("{$visit['type']} as ctype, {$metrics}")->groupBy('ctype')->get()->keyBy('ctype');
+        $typeExpr = $this->dukeTypeExpr();
         $regBucketExpr = $daily ? "DATE_FORMAT(sc.created_at, '%Y-%m-%d')" : "DATE_FORMAT(sc.created_at, '%Y-%m')";
         $registered = $this->dukeRegisteredCustomers($fromdate, $todate, $userIds)
             ->selectRaw("{$regBucketExpr} as bucket, {$typeExpr} as ctype, COUNT(*) as new_cust")
@@ -1655,7 +1723,7 @@ trait DukeDashboard
             ->get();
 
         foreach ($byBucket as $r) {
-            if (!isset($rows[$r->bucket])) {
+            if (!isset($rows[$r->bucket], $rows[$r->bucket][$r->ctype])) {
                 continue;
             }
             foreach (['visits' => (int) $r->visits, 'unique' => (int) $r->uniq] as $k => $v) {
@@ -2396,7 +2464,7 @@ trait DukeDashboard
     {
         [$fromdate, $todate, $label] = $this->dukeVisitRange($request);
 
-        return ['periodLabel' => $label, 'filter' => compact('fromdate', 'todate'), 'types' => $this->dukeCustomerTypes(), 'employees' => []];
+        return ['periodLabel' => $label, 'filter' => compact('fromdate', 'todate'), 'types' => $this->dukeVisitTypes(), 'employees' => []];
     }
 
     /** A trend with every point at 0 (extra point keys via $pointExtra). */
@@ -2435,7 +2503,7 @@ trait DukeDashboard
             'fy' => (string) $request->input('fy', ''),
         ];
         $params['scope'] = $this->dukeScopeUserIds() === null ? 'all' : 'u' . Auth::id();
-        $key = 'duke_dash:v1:' . $name . ':' . Carbon::today()->toDateString() . ':' . md5(json_encode($params));
+        $key = 'duke_dash:v2:' . $name . ':' . Carbon::today()->toDateString() . ':' . md5(json_encode($params));
         if ($request->boolean('refresh')) {
             Cache::forget($key);
         }

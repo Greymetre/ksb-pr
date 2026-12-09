@@ -1502,9 +1502,11 @@
 
                 <div class="ef-slabel">Field Visits</div>
                 <div class="ef-card ef-chart ef-reveal" style="--d:.05s;margin-bottom:12px;">
-                    <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:rgba(99,102,241,.14);color:#4f46e5;"><i class="ti ti-route"></i></span><span>Total Visits Done<small data-visit-sub>Check-ins at retailers, mechanics, garages &amp; workshops</small></span></span>
+                    <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:rgba(99,102,241,.14);color:#4f46e5;"><i class="ti ti-route"></i></span><span>Total Visits Done<small data-visit-sub>Check-ins at distributors, customers, retailers, mechanics, garages &amp; workshops</small></span></span>
                         <span class="ef-sortbar" style="flex-wrap:wrap;">
                             <button type="button" class="ef-chip active" data-visit-type="ALL">All</button>
+                            <button type="button" class="ef-chip" data-visit-type="DISTRIBUTOR">Distributor</button>
+                            <button type="button" class="ef-chip" data-visit-type="CUSTOMER">Customer</button>
                             <button type="button" class="ef-chip" data-visit-type="RETAILER">Retailer</button>
                             <button type="button" class="ef-chip" data-visit-type="MECHANIC">Mechanic</button>
                             <button type="button" class="ef-chip" data-visit-type="GARAGE">Garage</button>
@@ -1519,13 +1521,15 @@
                     <div class="ef-legend"><span class="ef-legitem"><span class="ef-legsq" style="background:linear-gradient(#a5b4fc,#4f46e5);"></span>Total visits</span><span class="ef-legitem"><span class="ef-legsq" style="background:#0891b2;border-radius:50%;"></span>Unique customers visited</span><span class="ef-legitem"><span class="ef-legsq" style="background:#db2777;border-radius:50%;"></span>New customers registered</span></div>
                     <div class="ef-empty" data-empty="empVisits">No visits found for this period</div>
                     <div class="ef-canvas tall"><canvas id="empVisits"></canvas></div>
-                    <div class="ef-note" style="margin-top:8px;"><i class="ti ti-info-circle"></i> New customers registered = customers created in the selected period by the team, counted on their registration date.</div>
+                    <div class="ef-note" style="margin-top:8px;"><i class="ti ti-info-circle"></i> Visits = all check-ins by the team (distributors, customers &amp; secondary customers). New customers registered = secondary customers created in the selected period by the team, counted on their registration date.</div>
                 </div>
 
                 <div class="ef-card ef-chart ef-reveal" id="evCard" style="--d:.08s;margin-bottom:12px;">
                     <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:rgba(34,211,238,.12);color:#0891b2;"><i class="ti ti-users-group"></i></span><span>Employee-wise Visits<small data-ev-sub>Visits by each employee</small></span></span>
                         <span class="ef-sortbar" style="flex-wrap:wrap;">
                             <button type="button" class="ef-chip active" data-ev-type="ALL">All</button>
+                            <button type="button" class="ef-chip" data-ev-type="DISTRIBUTOR">Distributor</button>
+                            <button type="button" class="ef-chip" data-ev-type="CUSTOMER">Customer</button>
                             <button type="button" class="ef-chip" data-ev-type="RETAILER">Retailer</button>
                             <button type="button" class="ef-chip" data-ev-type="MECHANIC">Mechanic</button>
                             <button type="button" class="ef-chip" data-ev-type="GARAGE">Garage</button>
@@ -3297,7 +3301,7 @@
             };
             let visitData = null;
             let visitType = 'ALL';
-            const visitTypeLabel = { ALL: 'All customers', RETAILER: 'Retailers', MECHANIC: 'Mechanics', GARAGE: 'Garages', WORKSHOP: 'Workshops' };
+            const visitTypeLabel = { ALL: 'All customers', DISTRIBUTOR: 'Distributors', CUSTOMER: 'Customers', RETAILER: 'Retailers', MECHANIC: 'Mechanics', GARAGE: 'Garages', WORKSHOP: 'Workshops' };
             const renderVisits = () => {
                 const v = visitData || {};
                 const t = (v.totals || {})[visitType] || { visits: 0, unique: 0, new: 0 };
@@ -3355,7 +3359,7 @@
             const renderEmpVisits = () => {
                 const d = ev.data || {};
                 const zero = { visits: 0, unique: 0, new: 0 };
-                const typeKeys = ['RETAILER', 'MECHANIC', 'GARAGE', 'WORKSHOP', 'OTHER'];
+                const typeKeys = ['DISTRIBUTOR', 'CUSTOMER', 'RETAILER', 'MECHANIC', 'GARAGE', 'WORKSHOP', 'OTHER'];
                 const all = (d.employees || []).map(e => Object.assign({
                     name: e.name, code: e.code,
                     // per-type split of this employee's visits (shown when "All" is selected)
