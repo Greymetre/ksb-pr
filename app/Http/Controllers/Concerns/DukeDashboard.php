@@ -215,6 +215,12 @@ trait DukeDashboard
         return $this->dukeCachedJson($request, 'employee-visits', 120, fn () => $this->dukeEmployeeVisitsData($request), fn () => $this->dukeEmptyEmployeeVisits($request));
     }
 
+    /** Complaints tab (Duke complaint module). Params: filterType, fy, fromDate, toDate, zoneId. */
+    public function dukeComplaintsDashboard(Request $request)
+    {
+        return $this->dukeCachedJson($request, 'complaints', 300, fn () => $this->dukeComplaintsData($request), fn () => $this->dukeEmptyComplaints($request));
+    }
+
     /** Team tasks for the Employees tab. Params: filterType, fy, fromDate, toDate, zoneId. */
     public function dukeEmployeeTasks(Request $request)
     {
@@ -2001,6 +2007,245 @@ trait DukeDashboard
             'filter' => compact('fromdate', 'todate'),
             'totals' => $zero,
             'employees' => [],
+        ];
+    }
+
+    /* ------------------------------------------------------------------ */
+    /*  Complaints tab (Duke complaint module)                             */
+    /* ------------------------------------------------------------------ */
+
+    /** Duke complaint statuses (complaints.complaint_status), as the Complaints page names them. */
+    private function dukeComplaintStatuses(): array
+    {
+        return [0 => 'Open', 1 => 'Pending', 2 => 'Work Done', 6 => 'In Review', 3 => 'Completed', 4 => 'Closed', 5 => 'Rejected'];
+    }
+
+    /**
+     * Complaints the viewer may see, same rule as the Complaints page: all-data users and CRM_Support see
+     * every complaint, others the ones created by / assigned to their team. Zone = division of the creator.
+     */
+    private function dukeComplaintBase(?int $zoneId)
+    {
+        $q = DB::table('complaints as c')
+            ->when($this->dukeHasColumn('complaints', 'deleted_at'), fn ($w) => $w->whereNull('c.deleted_at'));
+        $viewer = Auth::user();
+        $allData = $viewer && ((function_exists('userHasAllDataAccess') && userHasAllDataAccess($viewer)) || $viewer->hasRole('CRM_Support'));
+        if ($viewer && !$allData) {
+            $ids = array_values(array_unique(array_map('intval', array_merge(
+                function_exists('getUsersReportingToAuth') ? (array) getUsersReportingToAuth($viewer->id) : [],
+                [$viewer->id]
+            ))));
+            $hasCreator = $this->dukeHasColumn('complaints', 'created_by');
+            $hasAssignee = $this->dukeHasColumn('complaints', 'assign_user');
+            if (!$hasCreator && !$hasAssignee) {
+                $q->whereRaw('1 = 0');
+            } else {
+                $q->where(function ($w) use ($ids, $hasCreator, $hasAssignee) {
+                    if ($hasAssignee) {
+                        $w->orWhereIn('c.assign_user', $ids);
+                    }
+                    if ($hasCreator) {
+                        $w->orWhereIn('c.created_by', $ids);
+                    }
+                });
+            }
+        }
+        if ($zoneId) {
+            $this->dukeHasColumn('complaints', 'created_by') && $this->dukeHasColumn('users', 'division_id')
+                ? $q->whereIn('c.created_by', fn ($s) => $s->select('id')->from('users')->where('division_id', $zoneId))
+                : $q->whereRaw('1 = 0');
+        }
+
+        return $q;
+    }
+
+    /**
+     * Complaints received in the period (complaint date): status split, resolution, trend, product category,
+     * received through, dealers, employees who raised them, office actions and the oldest pending complaints.
+     */
+    private function dukeComplaintsData(Request $request): array
+    {
+        [$fromdate, $todate, $periodLabel] = $this->dukePeriod($request);
+        $out = $this->dukeEmptyComplaints($request);
+        if (!$this->dukeHasTable('complaints')) {
+            return $out;
+        }
+        $zoneId = $this->dukeZoneId($request);
+        $col = fn (string $c) => $this->dukeHasColumn('complaints', $c);
+        $st = $col('complaint_status') ? 'CAST(COALESCE(c.complaint_status, 0) AS SIGNED)' : '0';
+        $day = $col('complaint_date') ? 'COALESCE(c.complaint_date, DATE(c.created_at))' : 'DATE(c.created_at)';
+        $pending = "{$st} IN (0, 1, 2, 6)";
+        $resolved = "{$st} IN (3, 4)";
+        $rejected = "{$st} = 5";
+        $splitSql = "SUM({$resolved}) as resolved, SUM({$pending}) as pending, SUM({$rejected}) as rejected";
+        $base = fn () => $this->dukeComplaintBase($zoneId);
+        $period = fn (?string $from = null, ?string $to = null) => $base()->whereRaw("{$day} BETWEEN ? AND ?", [$from ?? $fromdate, $to ?? $todate]);
+        $ints = fn ($row) => array_map('intval', (array) $row);
+
+        // summary of the period
+        $sum = $ints($period()->selectRaw("COUNT(*) as received, SUM({$st} = 0) as open, SUM({$st} = 6) as in_review,
+            SUM({$st} IN (1, 2)) as in_progress, {$splitSql}")->first());
+        [$pFrom, $pTo, $pLabel] = $this->dukePreviousPeriod($request, $fromdate, $todate);
+        $sum['previous'] = (int) $period($pFrom, $pTo)->count();
+        $sum['previousLabel'] = $pLabel;
+
+        // average days from registration to Completed / Closed (latest such timeline entry, else last update)
+        $resolvedAt = 'c.updated_at';
+        $avgQuery = $period()->whereRaw($resolved);
+        if ($this->dukeHasTable('complaint_timelines')) {
+            $avgQuery->leftJoinSub(
+                DB::table('complaint_timelines')->whereIn('status', ['3', '4'])->groupBy('complaint_id')->selectRaw('complaint_id, MAX(created_at) as resolved_at'),
+                'rt', 'rt.complaint_id', '=', 'c.id'
+            );
+            $resolvedAt = 'COALESCE(rt.resolved_at, c.updated_at)';
+        }
+        $hours = $avgQuery->selectRaw("AVG(GREATEST(TIMESTAMPDIFF(HOUR, c.created_at, {$resolvedAt}), 0)) as h")->value('h');
+        $sum['avgResolutionDays'] = $hours !== null ? round((float) $hours / 24, 1) : null;
+
+        // pending right now, whatever the complaint date
+        $today = Carbon::today();
+        $now = $base()->whereRaw($pending)
+            ->selectRaw("COUNT(*) as n, MIN({$day}) as oldest, SUM({$day} < ?) as over7", [$today->copy()->subDays(7)->toDateString()])
+            ->first();
+        $sum['pendingNow'] = (int) ($now->n ?? 0);
+        $sum['pendingOver7'] = (int) ($now->over7 ?? 0);
+        $sum['oldestPendingDays'] = !empty($now->oldest) ? (int) Carbon::parse($now->oldest)->diffInDays($today) : 0;
+        $out['summary'] = array_merge($out['summary'], $sum);
+
+        $out['statusMix'] = collect([
+            ['label' => 'Open', 'value' => $sum['open']],
+            ['label' => 'In Review', 'value' => $sum['in_review']],
+            ['label' => 'Pending / Work Done', 'value' => $sum['in_progress']],
+            ['label' => 'Completed / Closed', 'value' => $sum['resolved']],
+            ['label' => 'Rejected', 'value' => $sum['rejected']],
+        ])->values();
+
+        // trend: complaints received per day (up to ~2 months) or month, split by current status
+        [$daily, $fmt] = $this->dukeGranularity($fromdate, $todate);
+        $byBucket = $period()
+            ->selectRaw("DATE_FORMAT({$day}, '{$fmt}') as b, COUNT(*) as received, {$splitSql}")
+            ->groupBy('b')
+            ->get()
+            ->keyBy('b');
+        $out['trend'] = $this->dukeBucketKeys($fromdate, $todate, $daily)->map(function ($label, $key) use ($byBucket, $ints) {
+            $r = $byBucket->get($key);
+            return ['label' => $label] + ($r ? array_diff_key($ints($r), ['b' => 1]) : ['received' => 0, 'resolved' => 0, 'pending' => 0, 'rejected' => 0]);
+        })->values();
+        $out['granularity'] = $daily ? 'day' : 'month';
+
+        $groupRows = function (string $labelSql, int $limit) use ($period, $splitSql, $ints) {
+            return $period()
+                ->selectRaw("{$labelSql} as label, COUNT(*) as value, {$splitSql}")
+                ->groupBy('label')
+                ->orderByDesc('value')
+                ->limit($limit)
+                ->get()
+                ->map(fn ($r) => ['label' => (string) $r->label] + array_diff_key($ints($r), ['label' => 1]))
+                ->values();
+        };
+        if ($col('category')) {
+            $out['categories'] = $groupRows("COALESCE(NULLIF(TRIM(c.category), ''), 'Not set')", 10);
+        }
+        if ($col('complaint_recieve_via')) {
+            $out['receivedVia'] = $groupRows("COALESCE(NULLIF(TRIM(c.complaint_recieve_via), ''), 'Not set')", 8);
+        }
+
+        // dealers (party) and the employees who raised the complaints
+        $hasCustomers = $this->dukeHasTable('customers');
+        $dealerName = $hasCustomers
+            ? "COALESCE(NULLIF(TRIM(MAX(cu.name)), ''), NULLIF(TRIM(CONCAT_WS(' ', MAX(cu.first_name), MAX(cu.last_name))), ''), CONCAT('Customer #', c.party_name))"
+            : "CONCAT('Customer #', c.party_name)";
+        if ($col('party_name')) {
+            $out['dealers'] = $period()
+                ->when($hasCustomers, fn ($q) => $q->leftJoin('customers as cu', 'cu.id', '=', 'c.party_name'))
+                ->whereNotNull('c.party_name')
+                ->selectRaw("c.party_name as id, {$dealerName} as name, COUNT(*) as value, {$splitSql}")
+                ->groupBy('c.party_name')
+                ->orderByDesc('value')
+                ->limit(10)
+                ->get()
+                ->map(fn ($r) => ['name' => (string) $r->name] + array_diff_key($ints($r), ['name' => 1]))
+                ->values();
+        }
+        if ($col('created_by')) {
+            $out['employees'] = $period()
+                ->leftJoin('users as u', 'u.id', '=', 'c.created_by')
+                ->whereNotNull('c.created_by')
+                ->selectRaw("c.created_by as id, MAX(u.name) as name, MAX(u.employee_codes) as code, COUNT(*) as value, {$splitSql}")
+                ->groupBy('c.created_by')
+                ->orderByDesc('value')
+                ->limit(10)
+                ->get()
+                ->map(fn ($r) => ['name' => trim((string) $r->name) ?: ('User #' . $r->id), 'code' => trim((string) $r->code)] + array_diff_key($ints($r), ['name' => 1, 'code' => 1]))
+                ->values();
+        }
+
+        // office action taken on the period's complaints
+        if ($this->dukeHasTable('complaint_office_actions')) {
+            $oaCol = fn (string $c) => $this->dukeHasColumn('complaint_office_actions', $c) ? "SUM(oa.{$c} = 'Yes')" : '0';
+            $oaReplacement = $oaCol('replacement');
+            $oaMaterial = $oaCol('material_provided');
+            $oaEngineer = $oaCol('service_engineer_provided');
+            $out['officeActions'] = array_merge($out['officeActions'], $ints($period()
+                ->join('complaint_office_actions as oa', 'oa.complaint_id', '=', 'c.id')
+                ->selectRaw("COUNT(DISTINCT c.id) as withAction, {$oaReplacement} as replacement, {$oaMaterial} as material, {$oaEngineer} as engineer")
+                ->first()));
+        }
+
+        // oldest pending complaints first
+        $names = $this->dukeComplaintStatuses();
+        $hasShow = \Illuminate\Support\Facades\Route::has('complaints.show');
+        $out['oldestPending'] = $base()
+            ->whereRaw($pending)
+            ->when($hasCustomers && $col('party_name'), fn ($q) => $q->leftJoin('customers as cu', 'cu.id', '=', 'c.party_name'))
+            ->when($col('created_by'), fn ($q) => $q->leftJoin('users as u', 'u.id', '=', 'c.created_by'))
+            ->selectRaw("c.id, {$day} as d, {$st} as st, "
+                . ($col('complaint_number') ? 'c.complaint_number' : 'NULL') . ' as num, '
+                . ($col('category') ? 'c.category' : 'NULL') . ' as category, '
+                . ($hasCustomers && $col('party_name') ? "COALESCE(NULLIF(TRIM(cu.name), ''), NULLIF(TRIM(CONCAT_WS(' ', cu.first_name, cu.last_name)), ''))" : 'NULL') . ' as dealer, '
+                . ($col('created_by') ? 'u.name' : 'NULL') . ' as raised_by')
+            ->orderByRaw("{$day} asc")
+            ->orderBy('c.id')
+            ->limit(8)
+            ->get()
+            ->map(fn ($r) => [
+                'id' => (int) $r->id,
+                'number' => trim((string) $r->num) ?: ('#' . $r->id),
+                'date' => $r->d ? Carbon::parse($r->d)->format('d M Y') : '',
+                'ageDays' => $r->d ? (int) Carbon::parse($r->d)->diffInDays($today) : 0,
+                'status' => $names[(int) $r->st] ?? 'Open',
+                'category' => trim((string) $r->category),
+                'dealer' => trim((string) $r->dealer),
+                'raisedBy' => trim((string) $r->raised_by),
+                'url' => $hasShow ? route('complaints.show', $r->id) : null,
+            ])
+            ->values();
+
+        return $out;
+    }
+
+    private function dukeEmptyComplaints(Request $request): array
+    {
+        [$fromdate, $todate, $periodLabel] = $this->dukePeriod($request);
+        [$daily] = $this->dukeGranularity($fromdate, $todate);
+
+        return [
+            'periodLabel' => $periodLabel,
+            'filter' => compact('fromdate', 'todate'),
+            'granularity' => $daily ? 'day' : 'month',
+            'summary' => [
+                'received' => 0, 'open' => 0, 'in_review' => 0, 'in_progress' => 0, 'resolved' => 0, 'pending' => 0, 'rejected' => 0,
+                'previous' => 0, 'previousLabel' => '', 'avgResolutionDays' => null, 'pendingNow' => 0, 'pendingOver7' => 0, 'oldestPendingDays' => 0,
+            ],
+            'statusMix' => [],
+            'trend' => $this->dukeBucketKeys($fromdate, $todate, $daily)
+                ->map(fn ($label) => ['label' => $label, 'received' => 0, 'resolved' => 0, 'pending' => 0, 'rejected' => 0])->values(),
+            'categories' => [],
+            'receivedVia' => [],
+            'dealers' => [],
+            'employees' => [],
+            'officeActions' => ['withAction' => 0, 'replacement' => 0, 'material' => 0, 'engineer' => 0],
+            'oldestPending' => [],
         ];
     }
 

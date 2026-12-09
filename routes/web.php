@@ -309,6 +309,7 @@ Route::group(['middleware' => ['auth', 'resource.permission']], function () {
     Route::get('dashboard/employees', [DashboardController::class, 'dukeEmployeesDashboard'])->name('dashboard.employees');
     Route::get('dashboard/employee-visits', [DashboardController::class, 'dukeEmployeeVisits'])->name('dashboard.employee-visits');
     Route::get('dashboard/employee-tasks', [DashboardController::class, 'dukeEmployeeTasks'])->name('dashboard.employee-tasks');
+    Route::get('dashboard/complaints', [DashboardController::class, 'dukeComplaintsDashboard'])->name('dashboard.complaints');
     Route::get('dashboard/employees/search', [DashboardController::class, 'dukeEmployeeSearch'])->name('dashboard.employees.search');
     Route::get('dashboard/employees/trend', [DashboardController::class, 'dukeEmployeeTrend'])->name('dashboard.employees.trend');
 

@@ -413,6 +413,24 @@
         .ef-tklink { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: #22d3ee; padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(34,211,238,.35); background: rgba(34,211,238,.08); text-decoration: none; transition: background .2s, border-color .2s; }
         .ef-tklink:hover { background: rgba(34,211,238,.16); border-color: rgba(34,211,238,.6); color: #67e8f9; text-decoration: none; }
         .ef-tkinner { min-width: 100%; height: 340px; }
+        /* ---- Complaints tab ---- */
+        .ef-cmvia { margin-top: 12px; border-top: 1px dashed rgba(120,160,255,.16); padding-top: 10px; display: none; }
+        .ef-cmvia .h { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--txt3); margin-bottom: 6px; }
+        .ef-cmvia .r { display: grid; grid-template-columns: minmax(0, 1fr) 120px 44px; gap: 10px; align-items: center; padding: 5px 6px; border-radius: 8px; font-size: 11px; }
+        .ef-cmvia .r:hover { background: var(--surface2); }
+        .ef-cmvia .r span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--txt1); font-weight: 600; }
+        .ef-cmvia .r i { display: block; height: 5px; border-radius: 4px; background: rgba(120,160,255,.12); overflow: hidden; }
+        .ef-cmvia .r i b { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #c4b5fd, #a855f7); }
+        .ef-cmvia .r em { font-style: normal; text-align: right; font-weight: 700; color: var(--txt2); font-variant-numeric: tabular-nums; }
+        .ef-cmlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        @media (max-width: 900px) { .ef-cmlist { grid-template-columns: 1fr; } }
+        .ef-cmrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 10px 12px; border-radius: 10px; background: var(--surface2); border: 1px solid var(--border); border-left: 3px solid var(--sc, #ffb547); color: inherit; text-decoration: none; transition: border-color .2s, transform .2s; }
+        a.ef-cmrow:hover { border-color: rgba(120,160,255,.35); border-left-color: var(--sc, #ffb547); transform: translateY(-1px); text-decoration: none; color: inherit; }
+        .ef-cmrow .t { font-size: 12px; font-weight: 700; color: var(--txt1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ef-cmrow .t em { font-style: normal; font-size: 9.5px; font-weight: 700; padding: 1px 7px; border-radius: 20px; margin-left: 6px; color: var(--sc, #ffb547); background: color-mix(in srgb, var(--sc, #ffb547) 16%, transparent); vertical-align: 1px; }
+        .ef-cmrow .m { grid-column: 1; font-size: 10.5px; color: var(--txt3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ef-cmrow .age { grid-row: 1 / span 3; grid-column: 2; align-self: center; text-align: right; font-size: 12px; font-weight: 700; color: var(--sc, #ffb547); }
+        .ef-cmrow .age small { display: block; font-size: 9.5px; font-weight: 600; color: var(--txt3); }
         .ef-evctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; padding: 8px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; }
         .ef-evctl .lbl { font-size: 10px; font-weight: 700; color: var(--txt3); text-transform: uppercase; letter-spacing: .04em; }
         .ef-evctl .grow { flex: 1; }
@@ -852,7 +870,7 @@
         .ef-dashboard ::-webkit-scrollbar-track { background: transparent; }
     </style>
 
-    <div class="ef-dashboard" data-secondary-url="{{ route('dashboard.secondary-sales') }}" data-product-url="{{ route('dashboard.products') }}" data-primary-products-url="{{ route('dashboard.primary-products') }}" data-dist-search-url="{{ route('dashboard.distributors.search') }}" data-seg-search-url="{{ route('dashboard.segments.search') }}" data-state-search-url="{{ route('dashboard.secondary-states.search') }}" data-pstate-search-url="{{ route('dashboard.primary-states.search') }}" data-pstate-trend-url="{{ route('dashboard.primary-states.trend') }}" data-state-trend-url="{{ route('dashboard.secondary-states.trend') }}" data-seg-trend-url="{{ route('dashboard.segments.trend') }}" data-dist-trend-url="{{ route('dashboard.distributors.trend') }}" data-product-search-url="{{ route('dashboard.products.search') }}" data-product-states-url="{{ route('dashboard.products.states') }}" data-primary-url="{{ route('dashboard.primary-sales') }}" data-employees-url="{{ route('dashboard.employees') }}" data-emp-visits-url="{{ route('dashboard.employee-visits') }}" data-emp-tasks-url="{{ route('dashboard.employee-tasks') }}" data-emp-search-url="{{ route('dashboard.employees.search') }}" data-emp-trend-url="{{ route('dashboard.employees.trend') }}">
+    <div class="ef-dashboard" data-secondary-url="{{ route('dashboard.secondary-sales') }}" data-product-url="{{ route('dashboard.products') }}" data-primary-products-url="{{ route('dashboard.primary-products') }}" data-dist-search-url="{{ route('dashboard.distributors.search') }}" data-seg-search-url="{{ route('dashboard.segments.search') }}" data-state-search-url="{{ route('dashboard.secondary-states.search') }}" data-pstate-search-url="{{ route('dashboard.primary-states.search') }}" data-pstate-trend-url="{{ route('dashboard.primary-states.trend') }}" data-state-trend-url="{{ route('dashboard.secondary-states.trend') }}" data-seg-trend-url="{{ route('dashboard.segments.trend') }}" data-dist-trend-url="{{ route('dashboard.distributors.trend') }}" data-product-search-url="{{ route('dashboard.products.search') }}" data-product-states-url="{{ route('dashboard.products.states') }}" data-primary-url="{{ route('dashboard.primary-sales') }}" data-employees-url="{{ route('dashboard.employees') }}" data-emp-visits-url="{{ route('dashboard.employee-visits') }}" data-emp-tasks-url="{{ route('dashboard.employee-tasks') }}" data-complaints-url="{{ route('dashboard.complaints') }}" data-emp-search-url="{{ route('dashboard.employees.search') }}" data-emp-trend-url="{{ route('dashboard.employees.trend') }}">
         <div class="ef-loadbar"></div>
         @php
             $efUser = auth()->user();
@@ -869,6 +887,7 @@
                     <button type="button" class="ef-mtab active" data-group="employees" data-tab="employees"><i class="ti ti-users"></i>Employees</button>
                     <button type="button" class="ef-mtab" data-group="sales"><i class="ti ti-chart-line"></i>Sales</button>
                     <button type="button" class="ef-mtab" data-group="product"><i class="ti ti-package"></i>Product</button>
+                    <button type="button" class="ef-mtab" data-group="complaints" data-tab="complaints"><i class="ti ti-message-report"></i>Complaints</button>
                     <!-- <button type="button" class="ef-tab" data-tab="heatmap"><i class="ti ti-map"></i>Customer Map</button> -->
                 </div>
                 <div class="ef-filters">
@@ -1639,6 +1658,85 @@
                 </div>
             </div>
 
+            {{-- Complaints: Duke complaint module (complaints, complaint_timelines, complaint_office_actions) --}}
+            <div id="ef-complaints" class="ef-panel">
+                <div class="ef-hero purple ef-reveal">
+                    <span class="ef-hero-orb"></span>
+                    <div class="ef-hero-main">
+                        <div class="ef-eyebrow"><span class="dot"></span>Duke &middot; Complaints</div>
+                        <div class="ef-hero-big"><b data-cm="received">0</b><span class="ef-hero-chip"><i class="ti ti-calendar"></i><span data-badge>-</span></span><span class="ef-growth" data-cm="growth" hidden></span></div>
+                        <p>Complaints received in the period (complaint date) &middot; resolution &amp; pending work</p>
+                        <div class="ef-split">
+                            <div class="ef-splt" style="--c:#12d18e;"><span class="k"><i></i>Resolved</span><b data-cm="resolved">0</b><span class="t" data-cm-t="resolved">Completed / closed</span><span class="bar"><i data-cm-bar="resolved"></i></span></div>
+                            <div class="ef-splt" style="--c:#ffb547;"><span class="k"><i></i>Pending</span><b data-cm="pending">0</b><span class="t" data-cm-t="pending">Open / in review</span><span class="bar"><i data-cm-bar="pending"></i></span></div>
+                        </div>
+                        <svg class="ef-spark ef-spark-sm" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true"></svg>
+                    </div>
+                    <div class="ef-hero-stat">
+                        <div class="ef-htile"><span class="lbl">Pending right now</span><i class="ti ti-hourglass ic"></i><b data-cm="pendingNow">0</b><small data-cm-t="pendingNow">all complaint dates</small></div>
+                        <div class="ef-htile"><span class="lbl">Avg resolution time</span><i class="ti ti-clock-check ic"></i><b data-cm="avgDays">0</b><small>registration to completed / closed</small></div>
+                        <div class="ef-htile"><span class="lbl">Rejected</span><i class="ti ti-circle-x ic"></i><b data-cm="rejected">0</b><small data-cm-t="rejected">of complaints received</small></div>
+                        <div class="ef-htile"><span class="lbl">Oldest pending</span><i class="ti ti-calendar-exclamation ic"></i><b data-cm="oldest">0</b><small>days since the complaint date</small></div>
+                    </div>
+                </div>
+
+                <div class="ef-slabel">Complaint trend</div>
+                <div class="ef-card ef-chart ef-reveal" style="--d:.05s;margin-bottom:12px;">
+                    <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:rgba(168,85,247,.14);color:#a855f7;"><i class="ti ti-chart-histogram"></i></span><span>Complaints received<small data-cm-trend-sub>Day-wise, by current status</small></span></span><span class="ef-badge" data-badge></span></div>
+                    <div class="ef-legend"><span class="ef-legitem"><span class="ef-legsq" style="background:#12d18e;"></span>Completed / closed</span><span class="ef-legitem"><span class="ef-legsq" style="background:#ffb547;"></span>Pending</span><span class="ef-legitem"><span class="ef-legsq" style="background:#ff5d7a;"></span>Rejected</span></div>
+                    <div class="ef-empty" data-empty="cmTrend">No complaints received in this period</div>
+                    <div class="ef-canvas tall"><canvas id="cmTrend"></canvas></div>
+                </div>
+
+                <div class="ef-g2">
+                    <div class="ef-card ef-chart ef-reveal" style="--d:.05s">
+                        <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:rgba(59,130,246,.14);color:#3b82f6;"><i class="ti ti-category"></i></span><span>By product category<small>Top 10 categories &middot; by current status</small></span></span><span class="ef-badge" data-badge></span></div>
+                        <div class="ef-empty" data-empty="cmCategory">No complaints received in this period</div>
+                        <div class="ef-canvas tall"><canvas id="cmCategory"></canvas></div>
+                    </div>
+                    <div class="ef-card ef-chart ef-reveal" style="--d:.12s">
+                        <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:rgba(168,85,247,.14);color:#a855f7;"><i class="ti ti-chart-donut-3"></i></span><span>Status &amp; source<small>Complaints received in the period</small></span></span><span class="ef-badge" data-badge></span></div>
+                        <div class="ef-empty" data-empty="cmStatus">No complaints received in this period</div>
+                        <div class="ef-cat-wrap" id="cmStatusWrap">
+                            <div class="ef-donut"><canvas id="cmStatus"></canvas><div class="ef-donut-c"><b data-cm="statusTotal">0</b><span>Complaints</span></div></div>
+                            <div class="ef-seglist" id="cmStatusLegend"></div>
+                        </div>
+                        <div class="ef-cmvia" id="cmVia"></div>
+                    </div>
+                </div>
+
+                <div class="ef-g2">
+                    <div class="ef-card ef-chart ef-reveal" style="--d:.05s">
+                        <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:rgba(255,181,71,.16);color:#ffb547;"><i class="ti ti-building-store"></i></span><span>Top dealers<small>Most complaints in the period</small></span></span><span class="ef-badge" data-badge></span></div>
+                        <div class="ef-empty" data-empty="cmDealers">No dealer complaints in this period</div>
+                        <div class="ef-lb" id="cmDealers"></div>
+                    </div>
+                    <div class="ef-card ef-chart ef-reveal" style="--d:.12s">
+                        <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:rgba(34,211,238,.12);color:#22d3ee;"><i class="ti ti-user-edit"></i></span><span>Raised by employees<small>Complaints registered by the team in the period</small></span></span><span class="ef-badge" data-badge></span></div>
+                        <div class="ef-empty" data-empty="cmEmployees">No complaints registered by the team in this period</div>
+                        <div class="ef-lb" id="cmEmployees"></div>
+                    </div>
+                </div>
+
+                <div class="ef-slabel">Office action</div>
+                <div class="ef-card ef-chart ef-reveal" style="--d:.05s;margin-bottom:12px;">
+                    <div class="ef-tkgrid">
+                        <div class="ef-vstat" style="--tone:#a855f7;--tone-bg:rgba(168,85,247,.14);"><span class="ef-kicon"><i class="ti ti-clipboard-check"></i></span><div><b data-cm-oa="withAction">0</b><span>Office action taken</span><small data-cm-oa-t="withAction"></small></div></div>
+                        <div class="ef-vstat" style="--tone:#3b82f6;--tone-bg:rgba(59,130,246,.14);"><span class="ef-kicon"><i class="ti ti-replace"></i></span><div><b data-cm-oa="replacement">0</b><span>Replacement given</span><small>Replacement = Yes</small></div></div>
+                        <div class="ef-vstat" style="--tone:#22d3ee;--tone-bg:rgba(34,211,238,.12);"><span class="ef-kicon"><i class="ti ti-package"></i></span><div><b data-cm-oa="material">0</b><span>Material provided</span><small>Material provided = Yes</small></div></div>
+                        <div class="ef-vstat" style="--tone:#12d18e;--tone-bg:rgba(18,209,142,.12);"><span class="ef-kicon"><i class="ti ti-tool"></i></span><div><b data-cm-oa="engineer">0</b><span>Service engineer sent</span><small>Service engineer provided = Yes</small></div></div>
+                    </div>
+                </div>
+
+                <div class="ef-card ef-chart ef-reveal" style="--d:.05s;margin-bottom:12px;">
+                    <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:rgba(255,93,122,.14);color:#ff5d7a;"><i class="ti ti-alert-triangle"></i></span><span>Oldest pending complaints<small data-cm-old-sub>Open / in review, oldest complaint date first</small></span></span>
+                        @can('complaint_access')<a class="ef-tklink" href="{{ url('complaints') }}"><i class="ti ti-external-link"></i>Open Complaints</a>@endcan
+                    </div>
+                    <div class="ef-empty" data-empty="cmOldest">No pending complaints</div>
+                    <div class="ef-cmlist" id="cmOldest"></div>
+                </div>
+            </div>
+
             <div id="ef-heatmap" class="ef-panel">
                 <div class="ef-slabel">Customer Map</div>
                 <div class="ef-card ef-soon"><i class="ti ti-map-pin"></i><h3>Coming Soon</h3><p>Customer map pins will be connected after map data is finalized.</p></div>
@@ -1650,11 +1748,11 @@
     <script>
         (() => {
             const root = document.querySelector('.ef-dashboard');
-            const urls = { secondary: root.dataset.secondaryUrl, product: root.dataset.productUrl, productPrimary: root.dataset.primaryProductsUrl, primary: root.dataset.primaryUrl, employees: root.dataset.employeesUrl, empVisits: root.dataset.empVisitsUrl, empTasks: root.dataset.empTasksUrl };
+            const urls = { secondary: root.dataset.secondaryUrl, product: root.dataset.productUrl, productPrimary: root.dataset.primaryProductsUrl, primary: root.dataset.primaryUrl, employees: root.dataset.employeesUrl, empVisits: root.dataset.empVisitsUrl, empTasks: root.dataset.empTasksUrl, complaints: root.dataset.complaintsUrl };
             const charts = {};
             const colors = ['#3b82f6','#7c3aed','#16a34a','#ea580c','#d97706','#f43f5e','#06b6d4','#84cc16','#a855f7','#7d8fbf'];
             const efFy = document.getElementById('efFy');
-            const state = { fy: efFy ? efFy.value : '', filterType: 'MTD', fromDate: document.getElementById('efFrom').value, toDate: document.getElementById('efTo').value, zoneId: document.getElementById('efZone').value, activeTab: 'employees', loaded: { secondary: false, product: false, productPrimary: false, primary: false, employees: false } };
+            const state = { fy: efFy ? efFy.value : '', filterType: 'MTD', fromDate: document.getElementById('efFrom').value, toDate: document.getElementById('efTo').value, zoneId: document.getElementById('efZone').value, activeTab: 'employees', loaded: { secondary: false, product: false, productPrimary: false, primary: false, employees: false, complaints: false } };
             const loading = document.getElementById('efLoading');
             const error = document.getElementById('efError');
             const periodTag = document.getElementById('efPeriodTag');
@@ -1827,7 +1925,7 @@
                 if (reduceMotion) { el.textContent = fmt(to); return; }
                 const start = performance.now();
                 const step = (now) => {
-                    const p = Math.min(1, (now - start) / duration);
+                    const p = Math.max(0, Math.min(1, (now - start) / duration));
                     el.textContent = fmt(to * (1 - Math.pow(1 - p, 3)));
                     if (p < 1) requestAnimationFrame(step);
                 };
@@ -3857,8 +3955,160 @@
                 empSrc = btn.dataset.empSrc;
                 renderEmpChart();
             }));
+            // ---- Complaints tab (Duke complaint module) ----
+            const cmTone = { 'Open': '#ffb547', 'In Review': '#a855f7', 'Pending / Work Done': '#3b82f6', 'Completed / Closed': '#12d18e', 'Rejected': '#ff5d7a' };
+            const cmStatusTone = { 'Open': '#ffb547', 'Pending': '#3b82f6', 'Work Done': '#22d3ee', 'In Review': '#a855f7' };
+            const cmPct = (a, b) => b ? Math.round(Number(a || 0) / b * 100) : 0;
+            const cmSplit = (label) => [
+                { label: 'Completed / closed', key: 'resolved', color: '#12d18e' },
+                { label: 'Pending', key: 'pending', color: '#ffb547' },
+                { label: 'Rejected', key: 'rejected', color: '#ff5d7a' }
+            ];
+            const cmBoard = (id, rows) => {
+                const list = document.getElementById(id);
+                setVisible(document.querySelector(`[data-empty="${id}"]`), !rows.length);
+                list.style.display = rows.length ? 'flex' : 'none';
+                const max = Math.max(...rows.map(r => Number(r.value || 0)), 1);
+                list.innerHTML = rows.map((r, i) => `<div class="ef-lbrow" style="--i:${i};" title="${esc(r.name)}${r.code ? ' (' + esc(r.code) + ')' : ''}">
+                    <span class="ef-rank ${i < 3 ? 'r' + (i + 1) : ''}">${i + 1}</span>
+                    <div class="ef-lbmain">
+                        <div class="ef-lbhead"><span class="ef-lbname">${esc(r.name)}</span><span class="ef-lbval">${compact(r.value)}</span></div>
+                        <div class="ef-lbmeta">${r.code ? `<span class="ef-lbcode">${esc(r.code)}</span>` : ''}<span class="ef-lbsub"><b style="color:#12d18e">${compact(r.resolved)}</b> resolved &middot; <b style="color:#ffb547">${compact(r.pending)}</b> pending${Number(r.rejected) ? ` &middot; <b style="color:#ff5d7a">${compact(r.rejected)}</b> rejected` : ''}</span></div>
+                        <div class="ef-lbtrack"><div class="ef-lbfill" style="--w:${Math.max(Number(r.value || 0) / max * 100, 2).toFixed(1)}%;background:linear-gradient(90deg,#c4b5fd,#a855f7);"></div></div>
+                    </div>
+                </div>`).join('');
+            };
+            const renderComplaints = (data) => {
+                updateBadges(data.periodLabel);
+                const s = data.summary || {};
+                const q = key => document.querySelector(`[data-cm="${key}"]`);
+                const t = (key, html) => { const el = document.querySelector(`[data-cm-t="${key}"]`); if (el) el.innerHTML = html; };
+                const received = Number(s.received || 0);
+
+                // hero
+                countUp(q('received'), received, compact);
+                ['resolved', 'pending', 'pendingNow', 'rejected'].forEach(k => countUp(q(k), s[k] || 0, compact));
+                countUp(q('oldest'), s.oldestPendingDays || 0, compact);
+                q('avgDays').textContent = s.avgResolutionDays === null || s.avgResolutionDays === undefined ? '0' : `${s.avgResolutionDays} days`;
+                t('resolved', received ? `<em style="--pc:#12d18e">${cmPct(s.resolved, received)}%</em> of received &middot; completed / closed` : 'Completed / closed');
+                t('pending', `${compact(s.open)} open &middot; ${compact(s.in_review)} in review${Number(s.in_progress) ? ' &middot; ' + compact(s.in_progress) + ' pending / work done' : ''}`);
+                document.querySelector('[data-cm-bar="resolved"]').style.width = cmPct(s.resolved, received) + '%';
+                document.querySelector('[data-cm-bar="pending"]').style.width = cmPct(s.pending, received) + '%';
+                t('pendingNow', Number(s.pendingOver7) ? `<em style="font-style:normal;color:#ffb547;font-weight:700">${compact(s.pendingOver7)}</em> older than 7 days` : 'all complaint dates');
+                t('rejected', received ? `${cmPct(s.rejected, received)}% of complaints received` : 'of complaints received');
+                // vs previous period: more complaints is the bad direction (red)
+                const g = q('growth');
+                const prev = Number(s.previous || 0);
+                if (prev > 0 || received > 0) {
+                    const pct = prev > 0 ? (received - prev) / prev * 100 : null;
+                    g.hidden = false;
+                    g.className = 'ef-growth' + (received > prev ? ' down' : (received < prev ? ' up' : ''));
+                    g.innerHTML = `<i class="ti ti-trending-${received >= prev ? 'up' : 'down'}"></i><b class="gp">${pct === null ? 'New' : (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%'}</b><span class="ly">vs ${compact(prev)} &middot; ${esc(s.previousLabel || 'previous period')}</span>`;
+                } else {
+                    g.hidden = true;
+                }
+
+                // trend (stacked by current status); the hero sparkline follows complaints received
+                const trend = data.trend || [];
+                charts.cmSpark = { data: { datasets: [{ data: trend.map(r => Number(r.received || 0)) }] }, destroy() {} };
+                document.querySelector('[data-cm-trend-sub]').textContent = (data.granularity === 'month' ? 'Month-wise' : 'Day-wise') + ', by current status';
+                if (!empty('cmTrend', trend, ['received'])) {
+                    const many = trend.length > 16;
+                    bar('cmTrend', trend.map(r => r.label), cmSplit().map(d => ({ label: d.label, data: trend.map(r => Number(r[d.key] || 0)), backgroundColor: d.color, borderRadius: 3, borderSkipped: false, maxBarThickness: 26, stack: 'c' })), {
+                        options: {
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { callbacks: {
+                                    label: ctx => ` ${ctx.dataset.label}: ${compact(ctx.parsed.y)}`,
+                                    footer: items => `Received: ${compact(trend[items[0]?.dataIndex]?.received || 0)}`
+                                } }
+                            },
+                            scales: {
+                                x: { stacked: true, ticks: { font: { size: 9, family: 'Inter, sans-serif' }, color: '#94a3b8', autoSkip: true, maxTicksLimit: many ? 16 : 31, maxRotation: 0 }, grid: { display: false }, border: { display: false } },
+                                y: { stacked: true, beginAtZero: true, ticks: { font: { size: 9, family: 'Inter, sans-serif' }, color: '#94a3b8', precision: 0, callback: v => compact(v) }, grid: { color: 'rgba(120,160,255,.10)' }, border: { display: false, dash: [3, 4] } }
+                            }
+                        }
+                    });
+                }
+
+                // product category (horizontal, stacked)
+                const cats = data.categories || [];
+                if (!empty('cmCategory', cats, ['value'])) {
+                    bar('cmCategory', cats.map(r => shortLabel(r.label, 22)), cmSplit().map(d => ({ label: d.label, data: cats.map(r => Number(r[d.key] || 0)), backgroundColor: d.color, borderRadius: 3, borderSkipped: false, maxBarThickness: 18, stack: 'c' })), {
+                        indexAxis: 'y',
+                        options: {
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { callbacks: {
+                                    title: items => cats[items[0]?.dataIndex]?.label || '',
+                                    label: ctx => ` ${ctx.dataset.label}: ${compact(ctx.parsed.x)}`,
+                                    footer: items => `Total: ${compact(cats[items[0]?.dataIndex]?.value || 0)}`
+                                } }
+                            },
+                            scales: {
+                                x: { stacked: true, beginAtZero: true, ticks: { font: { size: 9, family: 'Inter, sans-serif' }, color: '#94a3b8', precision: 0, callback: v => compact(v) }, grid: { display: true, color: 'rgba(120,160,255,.10)' }, border: { display: false } },
+                                y: { stacked: true, ticks: { font: { size: 10, family: 'Inter, sans-serif', weight: '600' }, color: '#a9bce6' }, grid: { display: false }, border: { display: false } }
+                            }
+                        }
+                    });
+                }
+
+                // status donut + received through
+                const mix = (data.statusMix || []).map(r => ({ label: r.label, value: Number(r.value || 0) })).filter(r => r.value > 0);
+                const mixTotal = mix.reduce((a, r) => a + r.value, 0);
+                const wrap = document.getElementById('cmStatusWrap');
+                const legend = document.getElementById('cmStatusLegend');
+                setVisible(document.querySelector('[data-empty="cmStatus"]'), !mixTotal);
+                if (!mixTotal) {
+                    wrap.style.display = 'none';
+                    destroy('cmStatus');
+                    legend.innerHTML = '';
+                } else {
+                    wrap.style.display = 'flex';
+                    q('statusTotal').textContent = compact(mixTotal);
+                    const max = Math.max(...mix.map(r => r.value), 1);
+                    legend.innerHTML = mix.map((r, i) => `<div class="ef-segrow" data-seg="${i}" style="--i:${i};">
+                        <div class="ef-segtop"><span class="ef-segname"><span class="ef-legsq" style="background:${cmTone[r.label] || '#7d8fbf'};"></span><span>${esc(r.label)}</span></span><span class="ef-segval">${compact(r.value)}<small>${cmPct(r.value, mixTotal)}%</small></span></div>
+                        <div class="ef-segbar"><div style="width:${Math.max(r.value / max * 100, 1).toFixed(1)}%;background:${cmTone[r.label] || '#7d8fbf'};"></div></div>
+                    </div>`).join('');
+                    const highlight = idx => legend.querySelectorAll('.ef-segrow').forEach(el => el.classList.toggle('hl', Number(el.dataset.seg) === idx));
+                    doughnut('cmStatus', mix, highlight, mix.map(r => cmTone[r.label] || '#7d8fbf'));
+                    charts.cmStatus.options.plugins.tooltip.callbacks.label = ctx => ` ${ctx.label}: ${compact(ctx.parsed)} (${cmPct(ctx.parsed, mixTotal)}%)`;
+                    charts.cmStatus.update('none');
+                }
+                const via = data.receivedVia || [];
+                const viaEl = document.getElementById('cmVia');
+                const viaMax = Math.max(...via.map(r => Number(r.value || 0)), 1);
+                viaEl.style.display = via.length ? 'block' : 'none';
+                viaEl.innerHTML = via.length ? '<div class="h">Received through</div>' + via.map(r => `<div class="r"><span title="${esc(r.label)}">${esc(r.label)}</span><i><b style="width:${Math.max(Number(r.value || 0) / viaMax * 100, 2).toFixed(1)}%"></b></i><em>${compact(r.value)}</em></div>`).join('') : '';
+
+                // dealers / employees
+                cmBoard('cmDealers', data.dealers || []);
+                cmBoard('cmEmployees', data.employees || []);
+
+                // office action
+                const oa = data.officeActions || {};
+                ['withAction', 'replacement', 'material', 'engineer'].forEach(k => countUp(document.querySelector(`[data-cm-oa="${k}"]`), oa[k] || 0, compact));
+                document.querySelector('[data-cm-oa-t="withAction"]').innerHTML = received ? `<b>${cmPct(oa.withAction, received)}%</b> of complaints received` : 'On complaints received in the period';
+
+                // oldest pending
+                const old = data.oldestPending || [];
+                const oldEl = document.getElementById('cmOldest');
+                setVisible(document.querySelector('[data-empty="cmOldest"]'), !old.length);
+                oldEl.style.display = old.length ? 'grid' : 'none';
+                document.querySelector('[data-cm-old-sub]').textContent = Number(s.pendingNow) > old.length ? `Oldest ${old.length} of ${compact(s.pendingNow)} pending · any complaint date` : 'Pending complaints · oldest complaint date first';
+                oldEl.innerHTML = old.map(r => {
+                    const tag = r.url ? 'a' : 'div';
+                    return `<${tag} class="ef-cmrow" style="--sc:${cmStatusTone[r.status] || '#ffb547'}"${r.url ? ` href="${esc(r.url)}"` : ''}>
+                        <div class="t">${esc(r.number)}<em>${esc(r.status)}</em></div>
+                        <div class="m">${esc([r.dealer, r.category].filter(Boolean).join(' · ') || '-')}</div>
+                        <div class="m"><i class="ti ti-calendar"></i> ${esc(r.date)}${r.raisedBy ? ' · by ' + esc(r.raisedBy) : ''}</div>
+                        <div class="age">${compact(r.ageDays)} day${r.ageDays === 1 ? '' : 's'}<small>pending</small></div>
+                    </${tag}>`;
+                }).join('');
+            };
             // ---- Data loading: per tab+filter client cache, stale-response guard, background prefetch ----
-            const renderers = { employees: renderEmployees, primary: renderPrimary, secondary: renderSecondary, productPrimary: renderProduct, product: renderProduct };
+            const renderers = { employees: renderEmployees, primary: renderPrimary, secondary: renderSecondary, productPrimary: renderProduct, product: renderProduct, complaints: renderComplaints };
             // Secondary Product / Primary Product share one panel: remember which tab drew it last
             const panelOf = (tab) => (document.querySelector(`.ef-tab[data-tab="${tab}"]`)?.dataset.panel) || tab;
             const panelShownBy = {};
@@ -4028,7 +4278,7 @@
             });
 
             // hero sparkline drawn from the panel's own trend chart (decorative wave when there is no series)
-            const sparkSources = { secondary: ['sTrend', 'sTarget'], primary: ['prTrend', 'prTarget'], employees: ['empVisits'] };
+            const sparkSources = { secondary: ['sTrend', 'sTarget'], primary: ['prTrend', 'prTarget'], employees: ['empVisits'], complaints: ['cmSpark'] };
             const smoothPath = (pts) => pts.reduce((d, p, i, a) => {
                 if (!i) return `M${p[0]},${p[1]}`;
                 const p0 = a[i - 2] || a[i - 1], p1 = a[i - 1], p2 = p, p3 = a[i + 1] || p;
