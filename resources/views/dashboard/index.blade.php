@@ -117,7 +117,7 @@
         .ef-esval { font-size: 20px; font-weight: 700; color: var(--txt1); line-height: 1.1; }
         .ef-eslbl { font-size: 10px; color: var(--txt3); font-weight: 600; text-transform: uppercase; margin-top: 2px; }
         .ef-emp-chart-wrap { overflow-x: auto; padding-bottom: 6px; }
-        .ef-emp-chart-inner { min-width: 1400px; height: 320px; }
+        .ef-emp-chart-inner { min-width: 100%; height: 360px; }
         @media (max-width: 1200px) { .ef-kgrid, .ef-cgrid, .ef-ekgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (max-width: 900px) { .ef-g2 { grid-template-columns: 1fr; } .ef-dashboard { margin: 0; } }
         @media (max-width: 640px) {
@@ -1575,10 +1575,10 @@
 
                 <div class="ef-slabel">Target vs Achievement - all employees</div>
                 <div class="ef-card ef-chart ef-reveal" style="--d:.05s">
-                    <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon"><i class="ti ti-chart-bar"></i></span><span>Employee target vs achievement<small data-emp-src-sub>Secondary sales (orders) vs secondary target &middot; scroll sideways &middot; bar colour = achievement band</small></span></span>
+                    <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon"><i class="ti ti-chart-bar"></i></span><span>Employee target vs achievement<small data-emp-src-sub>Secondary sales (orders) vs secondary target &middot; bar colour = achievement band</small></span></span>
                         <span class="ef-empctl"><span class="ef-sortbar"><button type="button" class="ef-chip active" data-emp-src="secondary">Secondary</button><button type="button" class="ef-chip" data-emp-src="primary">Primary</button></span><span class="ef-sortbar"><button type="button" class="ef-chip active" data-emp-sort="pct">Achievement %</button><button type="button" class="ef-chip" data-emp-sort="value">Value</button><button type="button" class="ef-chip" data-emp-sort="name">A - Z</button></span></span>
                     </div>
-                    <div class="ef-legend"><span class="ef-legitem"><span class="ef-legsq" style="background:#16a34a;"></span>90%+</span><span class="ef-legitem"><span class="ef-legsq" style="background:#3b82f6;"></span>75-89%</span><span class="ef-legitem"><span class="ef-legsq" style="background:#d97706;"></span>60-74%</span><span class="ef-legitem"><span class="ef-legsq" style="background:#dc2626;"></span>&lt;60%</span><span class="ef-legitem"><span class="ef-legsq" style="background:rgba(120,160,255,.16);border:1px solid rgba(125,143,191,.45);"></span>Target</span></div>
+                    <div class="ef-legend"><span class="ef-legitem"><span class="ef-legsq" style="background:#16a34a;"></span>90%+</span><span class="ef-legitem"><span class="ef-legsq" style="background:#3b82f6;"></span>75-89%</span><span class="ef-legitem"><span class="ef-legsq" style="background:#d97706;"></span>60-74%</span><span class="ef-legitem"><span class="ef-legsq" style="background:#dc2626;"></span>&lt;60%</span><span class="ef-legitem"><span class="ef-legsq" style="background:#22d3ee;"></span>No target</span><span class="ef-legitem"><span class="ef-legsq" style="background:rgba(120,160,255,.14);border:1px dashed rgba(169,188,230,.6);"></span>Target (behind)</span></div>
                     <div class="ef-empty" data-empty="empTarget" data-emp-empty>No employee achievement or target found for this period</div>
                     <div class="ef-emp-chart-wrap"><div class="ef-emp-chart-inner"><canvas id="empTarget"></canvas></div></div>
                 </div>
@@ -3246,8 +3246,8 @@
             let empSrc = 'secondary';
             let empPrimaryRows = [];
             const empSrcText = {
-                secondary: { sub: 'Secondary sales (orders) vs secondary target · scroll sideways · bar colour = achievement band', empty: 'No employee achievement or target found for this period' },
-                primary: { sub: 'Primary sales (invoices) vs primary target · only employees with a primary target · scroll sideways', empty: 'No employee has a primary target for this period' }
+                secondary: { sub: 'Secondary sales (orders) vs secondary target · bar colour = achievement band', empty: 'No employee achievement or target found for this period' },
+                primary: { sub: 'Primary sales (invoices) vs primary target · only employees with a primary target', empty: 'No employee has a primary target for this period' }
             };
             const renderEmpChart = () => {
                 document.querySelector('[data-emp-src-sub]').textContent = empSrcText[empSrc].sub;
@@ -3257,16 +3257,53 @@
                 else if (empSort === 'value') rows.sort((a, b) => Number(b.achievement || 0) - Number(a.achievement || 0));
                 else rows.sort((a, b) => String(a.label).localeCompare(String(b.label), undefined, { numeric: true, sensitivity: 'base' }));
                 if (empty('empTarget', rows, ['achievement', 'target'])) return;
+                // one fixed slot per employee: a few employees fill the card, many scroll sideways
+                const wrapEl = document.querySelector('.ef-emp-chart-wrap');
                 const inner = document.querySelector('.ef-emp-chart-inner');
-                if (inner) inner.style.minWidth = Math.max(900, rows.length * 46 + 120) + 'px';
-                const bandOf = rows.map(empBand);
-                bar('empTarget', rows.map(r => String(r.label).length > 16 ? String(r.label).slice(0, 15) + '…' : r.label), [
-                    { label: 'Achievement', data: rows.map(r => lakh(r.achievement)), backgroundColor: ctx => grad(bandOf[ctx.dataIndex]?.light || '#93c5fd', bandOf[ctx.dataIndex]?.color || '#3b82f6')(ctx), borderRadius: 5, borderSkipped: false, maxBarThickness: 16, categoryPercentage: .7, barPercentage: .9 },
-                    { label: 'Target', data: rows.map(r => lakh(r.target)), backgroundColor: 'rgba(120,160,255,.16)', hoverBackgroundColor: 'rgba(125,143,191,.45)', borderRadius: 5, borderSkipped: false, maxBarThickness: 16, categoryPercentage: .7, barPercentage: .9 }
+                const slot = 84;
+                inner.style.minWidth = '100%';
+                inner.style.width = (rows.length * slot + 70) + 'px';
+                wrapEl.scrollLeft = 0;
+                const hasTarget = r => Number(r.target) > 0;
+                const noTarget = { color: '#0891b2', light: '#67e8f9' };
+                const bandOf = rows.map(r => hasTarget(r) ? empBand(r) : noTarget);
+                // money axis in the unit that fits the biggest bar (K / L / Cr)
+                const top = Math.max(0, ...rows.map(r => Math.max(Number(r.achievement || 0), Number(r.target || 0))));
+                const sc = moneyScale(top);
+                const scaled = v => Number((Number(v || 0) / sc.div).toFixed(2));
+                const axisMoney = v => Number(v) === 0 ? '₹0' : '₹' + Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + sc.unit;
+                const nameLines = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? [shortLabel(w[0], 12), shortLabel(w.slice(1).join(' '), 12)] : [shortLabel(w[0], 12)]; };
+                // % achieved (or the sale when there is no target) above the taller of the two bars
+                const topLabels = {
+                    id: 'efEmpTopLabels',
+                    afterDatasetsDraw(chart) {
+                        const a = chart.getDatasetMeta(0), t = chart.getDatasetMeta(1);
+                        if (!a || a.hidden) return;
+                        const { ctx } = chart;
+                        ctx.save();
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'bottom';
+                        ctx.font = '700 10px Inter, sans-serif';
+                        a.data.forEach((el, i) => {
+                            const r = rows[i];
+                            if (!r) return;
+                            const yA = el.getProps(['y'], true).y;
+                            const yT = t && !t.hidden && t.data[i] ? t.data[i].getProps(['y'], true).y : yA;
+                            const text = hasTarget(r) ? pctLabel(r.achievementPercent) : (Number(r.achievement) > 0 ? money(r.achievement).replace('Rs. ', '₹') : '');
+                            if (!text) return;
+                            ctx.fillStyle = hasTarget(r) ? bandOf[i].light : '#a9bce6';
+                            ctx.fillText(text, el.x, Math.min(yA, yT) - 6);
+                        });
+                        ctx.restore();
+                    }
+                };
+                bar('empTarget', rows.map(r => nameLines(r.label)), [
+                    { label: 'Achievement', data: rows.map(r => scaled(r.achievement)), backgroundColor: ctx => grad(bandOf[ctx.dataIndex]?.light || '#93c5fd', bandOf[ctx.dataIndex]?.color || '#3b82f6')(ctx), borderRadius: 6, borderSkipped: false, maxBarThickness: 26, barPercentage: .5, categoryPercentage: .8, grouped: false, order: 1 },
+                    { label: 'Target', data: rows.map(r => scaled(r.target)), backgroundColor: 'rgba(120,160,255,.12)', hoverBackgroundColor: 'rgba(120,160,255,.2)', borderColor: 'rgba(169,188,230,.55)', borderWidth: { top: 2, left: 0, right: 0, bottom: 0 }, borderRadius: 6, borderSkipped: false, maxBarThickness: 44, barPercentage: .8, categoryPercentage: .8, grouped: false, order: 2 }
                 ], {
-                    plugins: [endLabels(i => Number(rows[i]?.target) > 0 ? Math.round(rows[i].achievementPercent) + '%' : '')],
+                    plugins: [topLabels],
                     options: {
-                        layout: { padding: { top: 16 } },
+                        layout: { padding: { top: 22, left: 4, right: 8 } },
                         plugins: {
                             legend: { display: false },
                             tooltip: {
@@ -3275,17 +3312,20 @@
                                         const row = rows[items[0]?.dataIndex] || {};
                                         return row.name + (row.code ? ` (${row.code})` : '');
                                     },
-                                    label: ctx => ` ${ctx.dataset.label}: ${scaledMoney(ctx.parsed.y, 'L')}`,
+                                    label: ctx => {
+                                        const row = rows[ctx.dataIndex] || {};
+                                        return ` ${ctx.dataset.label}: ${money(ctx.datasetIndex === 0 ? row.achievement : row.target)}`;
+                                    },
                                     afterBody: items => {
                                         const row = rows[items[0]?.dataIndex] || {};
-                                        return Number(row.target) > 0 ? `Achieved: ${pctLabel(row.achievementPercent)}` : 'No target set';
+                                        return hasTarget(row) ? `Achieved: ${pctLabel(row.achievementPercent)}` : 'No target set';
                                     }
                                 }
                             }
                         },
                         scales: {
-                            x: { ticks: { font: { size: 9, family: 'Inter', weight: '600' }, color: '#7d8fbf', autoSkip: false, maxRotation: 45, minRotation: 45 }, grid: { display: false }, border: { display: false, dash: [3, 4] } },
-                            y: { ticks: { font: { size: 9, family: 'Inter, sans-serif' }, color: '#94a3b8', callback: value => scaledMoney(value, 'L') }, grid: { color: 'rgba(120,160,255,.10)' }, border: { display: false, dash: [3, 4] } }
+                            x: { ticks: { font: { size: 10, family: 'Inter', weight: '600' }, color: '#a9bce6', autoSkip: false, maxRotation: 0, minRotation: 0 }, grid: { display: false }, border: { display: false } },
+                            y: { beginAtZero: true, grace: '8%', ticks: { font: { size: 10, family: 'Inter, sans-serif' }, color: '#7d8fbf', maxTicksLimit: 6, callback: axisMoney }, grid: { color: 'rgba(120,160,255,.10)' }, border: { display: false, dash: [3, 4] } }
                         }
                     }
                 });
