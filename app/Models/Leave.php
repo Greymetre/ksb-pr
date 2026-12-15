@@ -13,6 +13,8 @@ class Leave extends Model
 
     protected $fillable = [ 'active', 'user_id', 'from_date', 'to_date', 'type', 'bal_type', 'reason', 'created_by','status', 'remark_status', 'created_at', 'updated_at'];
 
+    protected $casts = ['balance_refunded' => 'boolean'];
+
     public function users()
     {
         return $this->belongsTo(User::class, 'user_id', 'id');

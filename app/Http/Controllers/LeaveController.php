@@ -7,6 +7,7 @@ use App\Models\Attendance;
 use App\Models\CompOffLeave;
 use App\Models\Leave;
 use App\Models\User;
+use App\Services\LeaveBalanceService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Gate;
@@ -475,72 +476,17 @@ class LeaveController extends Controller
     //     //     return redirect()->back()->withErrors($e->getMessage())->withInput();
     //     // }
     // }
-    public function destroy($id)
-{
-    $leave = Leave::findOrFail($id);
+    public function destroy($id, LeaveBalanceService $balances)
+    {
+        $refunded = $balances->delete((int) $id);
 
-    $from = Carbon::parse($leave->from_date);
-    $to   = Carbon::parse($leave->to_date);
-    $total_days = $from->diffInDays($to) + 1;
-
-    $refund_amount = $total_days;
-    if (in_array($leave->type, ['First Half Leave', 'Second Half Leave'])) {
-        $refund_amount = 0.5 * $total_days;
+        return response()->json([
+            'status'  => 'success',
+            'message' => $refunded > 0
+                ? 'Leave deleted successfully and balance refunded!'
+                : 'Leave deleted successfully!',
+        ]);
     }
-
-    // Delete attendance records
-    $current = clone $from;
-    while ($current->lte($to)) {
-        Attendance::where('user_id', $leave->user_id)
-            ->where('punchin_date', $current->format('Y-m-d'))
-            ->delete();
-        $current->addDay();
-    }
-
-    $user = User::find($leave->user_id);
-
-    if ($leave->bal_type === 'Comp-off Balance') {
-        // Refund comp-off logic
-        $compOffs = CompOffLeave::whereRaw("FIND_IN_SET(?, leave_id)", [$leave->id])->get();
-
-        foreach ($compOffs as $compOff) {
-            $compOff->balance += ($leave->type === 'First Half Leave' || $leave->type === 'Second Half Leave') ? 0.5 : 1.0;
-            $leaveIds = array_filter(explode(',', $compOff->leave_id), fn($lid) => $lid != $leave->id);
-            $compOff->leave_id = implode(',', $leaveIds);
-            $compOff->is_used = false;
-            $compOff->save();
-        }
-
-        if ($user) {
-            $user->compb_off = CompOffLeave::where('user_id', $user->id)
-                ->where('is_used', false)
-                ->whereDate('expiry_date', '>=', now())
-                ->sum('balance');
-            $user->save();
-        }
-    } else {
-        // Refund normal leave
-        $column_map = [
-            'Casual Balance' => 'casual_leave_balance',
-            // Keep compatibility with leave records created by the old web form.
-            'Casual Leave' => 'casual_leave_balance',
-        ];
-
-        $column = $column_map[$leave->bal_type] ?? null;
-
-        if ($column && $user) {
-            $user->$column += $refund_amount;
-            $user->save();
-        }
-    }
-
-    $leave->delete();
-
-    return response()->json([
-        'status'  => 'success',
-        'message' => 'Leave deleted successfully and balance refunded!'
-    ]);
-}
 
     /**
      * Leave ids from the request: one id, a comma list, or an array (bulk).
@@ -562,48 +508,55 @@ class LeaveController extends Controller
         return redirect()->back()->with($ok ? 'message_success' : 'message_danger', $message);
     }
 
-    public function approveLeave(Request $request)
+    /**
+     * Runs $change on each leave on its own, so one failure (e.g. not enough balance)
+     * does not stop the rest, and reports both in one message.
+     */
+    private function changeLeaveStatus(Request $request, array $ids, string $word, callable $change)
     {
-        try {
-            $ids = $this->leaveIdsFromRequest($request, 'id');
-            $count = 0;
-            foreach (Leave::whereIn('id', $ids)->get() as $leave) {
-                if ($leave->update(['status' => 1, 'remark_status' => null])) {
-                    $count++;
-                    SendPushNotification($leave->user_id, 'Your leave request from ' . $leave->from_date . ' to ' . $leave->to_date . ' has been approved.', 'leave', $leave->id, 'Leave approved');
-                }
+        $count = 0;
+        $errors = [];
+        foreach (Leave::whereIn('id', $ids)->pluck('id') as $id) {
+            try {
+                $change($id);
+                $count++;
+            } catch (\Exception $e) {
+                $errors[] = $e->getMessage();
             }
-            if ($count === 0) {
-                return $this->leaveStatusResponse($request, false, 'Error in Leave Approved');
-            }
-            return $this->leaveStatusResponse($request, true, $count > 1 ? $count . ' Leaves Approved Successfully' : 'Leave Approved Successfully');
-        } catch (\Exception $e) {
-            return $this->leaveStatusResponse($request, false, $e->getMessage());
         }
+
+        $message = $count > 1 ? "{$count} Leaves {$word} Successfully" : "Leave {$word} Successfully";
+        if ($count === 0) {
+            $message = "Error in Leave {$word}";
+        }
+        if ($errors) {
+            $message .= '. ' . count($errors) . ' failed: ' . implode('; ', array_unique($errors));
+        }
+
+        return $this->leaveStatusResponse($request, $count > 0, $message);
     }
 
-
-    public function rejectLeave(Request $request)
+    public function approveLeave(Request $request, LeaveBalanceService $balances)
     {
-        $remark_status  = $request['remark_status'] ?? null;
-        try {
-            $ids = $this->leaveIdsFromRequest($request, 'leave_id');
-            $count = 0;
-            foreach (Leave::whereIn('id', $ids)->get() as $leave) {
-                if ($leave->update(['status' => 2, 'remark_status' => $remark_status])) {
-                    $count++;
-                    $message = 'Your leave request from ' . $leave->from_date . ' to ' . $leave->to_date . ' has been rejected.';
-                    if ($remark_status) $message .= ' Remark: ' . $remark_status;
-                    SendPushNotification($leave->user_id, $message, 'leave', $leave->id, 'Leave rejected');
-                }
-            }
-            if ($count === 0) {
-                return $this->leaveStatusResponse($request, false, 'Error in Leave Rejected');
-            }
-            return $this->leaveStatusResponse($request, true, $count > 1 ? $count . ' Leaves Rejected Successfully' : 'Leave Rejected Successfully');
-        } catch (\Exception $e) {
-            return $this->leaveStatusResponse($request, false, $e->getMessage());
-        }
+        $ids = $this->leaveIdsFromRequest($request, 'id');
+
+        return $this->changeLeaveStatus($request, $ids, 'Approved', function ($id) use ($balances) {
+            $leave = $balances->approve($id);
+            SendPushNotification($leave->user_id, 'Your leave request from ' . $leave->from_date . ' to ' . $leave->to_date . ' has been approved.', 'leave', $leave->id, 'Leave approved');
+        });
+    }
+
+    public function rejectLeave(Request $request, LeaveBalanceService $balances)
+    {
+        $ids = $this->leaveIdsFromRequest($request, 'leave_id');
+        $remark = $request->input('remark_status');
+
+        return $this->changeLeaveStatus($request, $ids, 'Rejected', function ($id) use ($balances, $remark) {
+            $leave = $balances->reject($id, $remark);
+            $message = 'Your leave request from ' . $leave->from_date . ' to ' . $leave->to_date . ' has been rejected.';
+            if ($remark) $message .= ' Remark: ' . $remark;
+            SendPushNotification($leave->user_id, $message, 'leave', $leave->id, 'Leave rejected');
+        });
     }
 
     // comboOffLeave 
