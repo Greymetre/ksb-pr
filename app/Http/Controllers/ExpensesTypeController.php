@@ -95,6 +95,7 @@ class ExpensesTypeController extends Controller
         $expensesType->rate = $request->rate!=null?$request->rate:0.00;
         $expensesType->allowance_type_id = $request->allowance_type_id;
         $expensesType->payroll_id = implode(',', $request->payroll_id);
+        $expensesType->odoo_category_code = trim((string) $request->odoo_category_code) ?: null;
         $expensesType->save();
         return redirect(route('expenses_type.index'))->with('message_success', 'Data Store Successfully');
      }
@@ -136,6 +137,7 @@ class ExpensesTypeController extends Controller
         $expensesType->rate = $request->rate;
         $expensesType->allowance_type_id = $request->allowance_type_id;
         $expensesType->payroll_id = implode(',', $request->payroll_id);
+        $expensesType->odoo_category_code = trim((string) $request->odoo_category_code) ?: null;
         $expensesType->save();
         return redirect(route('expenses_type.index'))->with('message_success', 'Data Updated Successfully');
     }

@@ -61,6 +61,10 @@ return [
         // test | live: which mode pulled requests are logged under on Sync Overview
         'mode' => env('ODOO_MODE', 'test'),
         'timeout' => env('ODOO_TIMEOUT', 60),
+        // FieldKonnect -> Odoo expense push (odoo:push-expenses). Off until Odoo is ready.
+        'expense_push' => env('ODOO_EXPENSE_PUSH', false),
+        // Only expenses dated on or after this day (YYYY-MM-DD) are pushed. Empty = nothing is pushed by the scheduler.
+        'expense_push_from' => env('ODOO_EXPENSE_PUSH_FROM'),
     ],
 
     'google' => [

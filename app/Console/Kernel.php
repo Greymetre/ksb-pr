@@ -66,6 +66,11 @@ class Kernel extends ConsoleKernel
             ->timezone('Asia/Kolkata')
             ->twiceDailyAt(6, 18, 30)
             ->withoutOverlapping();
+        // Expenses to Odoo: push checked expenses every 5 minutes (off until ODOO_EXPENSE_PUSH=true)
+        $schedule->command('odoo:push-expenses')
+            ->timezone('Asia/Kolkata')
+            ->everyFiveMinutes()
+            ->withoutOverlapping();
         // Attendance for Odoo: freeze the previous full month on the 1st at 01:00 IST (GET /api/v1/odoo/attendance)
         $schedule->command('odoo:export-attendance')
             ->timezone('Asia/Kolkata')

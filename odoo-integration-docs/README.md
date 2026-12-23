@@ -16,6 +16,7 @@ Setup, testing and go-live steps for the Odoo push integration. The API spec for
 | Employee leaves (Odoo reads) | `GET /api/v1/odoo/leaves` (spec: [leave-api.md](leave-api.md)); live from `leaves`, filters `month`, `employee_code`, `status` | Built, ready for Odoo testing |
 | Orders (Odoo reads) | `GET /api/v1/odoo/orders`; live, one record per order with nested lines, incremental with `updated_since` | Built, ready for Odoo testing |
 | Expenses (Odoo reads) | `GET /api/v1/odoo/expenses` (spec: [expense-api.md](expense-api.md)); live, a new expense shows up as soon as it is created, incremental with `updated_since` | Built, ready for Odoo testing |
+| Expense push to Odoo | FieldKonnect calls Odoo `hr.expense` / `upsert_fieldkonnect_expense` for every **Checked** expense (`odoo:push-expenses`, every 5 minutes) | Built, off until `ODOO_EXPENSE_PUSH=true` |
 | Parties, leave balance, order dispatch, invoices, outstanding | — | Not started |
 
 ## How it works
@@ -147,6 +148,28 @@ Odoo **reads** attendance with the same `X-API-Key` as party prices. Both test a
 - `status` = `expenses.checker_status`: 0 Pending, 1 Approved, 2 Rejected, 3 Checked, 4 Checked By Reporting, 5 Hold.
 - Other filters: `from_date` / `to_date` (expense date), `status`, `employee_code`, `expense_id`. Max 200 per page.
 - Deleting an expense hard-deletes the row, so Odoo cannot see deletions through `updated_since`.
+
+## Expense push to Odoo (FieldKonnect calls Odoo)
+
+Agreed with Odoo on 23 Dec 2026 (their spec: `FIELDKONNECT_TO_ODOO_EXPENSE_API.pdf`). Odoo does **not** use `GET /expenses` for this: FieldKonnect pushes.
+
+- `app/Services/Odoo/ExpensePush.php`, command `odoo:push-expenses`, scheduled every 5 minutes. Uses the same `/json-call` credentials as the master pull (`ODOO_URL`, `ODOO_DB`, `ODOO_LOGIN`, `ODOO_DEV_KEY`).
+- **What goes:** only expenses with `checker_status` 3 (Checked) or 1 (Approved). Pending, hold, rejected and deleted expenses never go (Odoo only wants approved expenses for accounting). `total_amount` = `approve_amount` (falls back to `claim_amount` when a bulk Check left it empty).
+- **Category:** `expenses_types.odoo_category_code`, filled in CRM → Expenses Type (edit) → "Odoo Category Code", from the codes Odoo shares. Expenses of a type without a code are held back (counted as skipped in the log) and go out on the next run after the code is filled in.
+- **Employee:** `users.employee_codes` → Odoo `registration_number`.
+- **Bills:** `attachment_urls` = public links of every bill (`media`, collection `expense_file`). The field name is ours; Odoo stores the links.
+- **Payload:** `fieldkonnect_expense_id` = `FK-EXP-<id>` (Odoo upserts on it), `external_id` once Odoo returned one, `name` = type + date, `description` = type, grade, from/to, km x rate, night halt, claimed vs approved, note, remark, checked by.
+- **When it re-sends:** when the expense or its bills change after the last push (e.g. accounts change the approved amount). If nothing Odoo receives changed (e.g. Checked → Approved), no call is made. Odoo only updates records still in draft; otherwise the call fails and is logged.
+- **Failures:** saved on the expense (`odoo_sync_status = failed`, `odoo_sync_error`) and retried after 60 minutes, or at once when the expense changes. If Odoo is unreachable the run stops early (HTTP 502 in the log).
+- **Logs:** Sync Overview, module "Expense Push to Odoo" (`odoo_sync_logs.entity = expense_push`, method `PUSH`). A run is logged only when it picked something up.
+- **Not covered by Odoo's spec:** an expense that was already sent and is later unchecked, held or rejected stays in Odoo as it is.
+
+Go-live:
+
+1. Deploy, then `php artisan migrate` (adds `expenses_types.odoo_category_code` and `expenses.odoo_*`).
+2. Fill "Odoo Category Code" on each expense type once Odoo shares the codes.
+3. Test one expense: `php artisan odoo:push-expenses --id=<id> --dry-run` (prints the payload), then without `--dry-run` (sends it, works while the push is off).
+4. In `.env`: `ODOO_EXPENSE_PUSH=true` and `ODOO_EXPENSE_PUSH_FROM=YYYY-MM-DD` (first expense date Odoo wants; without it the scheduler pushes nothing). Then `php artisan config:clear` if config is cached.
 
 ## Setup on the server (one time)
 

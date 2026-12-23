@@ -28,6 +28,7 @@ class StoreExpensesTypeRequest extends FormRequest
             'allowance_type_id' => 'required',
             'payroll_id' => 'required|array|min:1',
             'payroll_id.*' => 'required|in:' . implode(',', array_keys(config('constants.pay_roll'))),
+            'odoo_category_code' => 'nullable|string|max:64',
         ];
     }
 }

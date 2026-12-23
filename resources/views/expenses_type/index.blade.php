@@ -58,6 +58,7 @@
               <th>{!! trans('panel.role.fields.name') !!}</th>
               <th>Grade</th>
               <th>{!! trans('panel.expenses_type.fields.rate') !!}</th>
+              <th>Odoo Category Code</th>
             </thead>
             <tbody>
             </tbody>
@@ -82,6 +83,7 @@ $(document).ready(function() {
             {data: 'name', name: 'name',"defaultContent": ''},
             {data: 'payroll_name', name: 'payroll_id', "defaultContent": ''},
             {data: 'rate', name: 'rate',"defaultContent": ''},
+            {data: 'odoo_category_code', name: 'odoo_category_code', "defaultContent": ''},
         ]
     });
 });

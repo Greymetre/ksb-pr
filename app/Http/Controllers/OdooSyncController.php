@@ -29,6 +29,7 @@ class OdooSyncController extends Controller
         'subcategories' => 'Sub Category Master Odoo',
         'products' => 'Product Master Odoo',
         'customers' => 'Primary Customer Odoo',
+        'expense_push' => 'Expense Push to Odoo',
     ];
 
     /**
