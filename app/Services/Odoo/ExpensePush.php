@@ -59,7 +59,8 @@ class ExpensePush
         $payloads = [];
         $statusCode = 200;
 
-        $expenses = $this->candidates($limit, $ids, $from);
+        // A dry run also previews expenses whose type has no Odoo Category Code yet
+        $expenses = $this->candidates($limit, $ids, $from, !$dryRun);
         $unmapped = $this->unmappedCount($ids, $from);
 
         foreach ($expenses as $expense) {
@@ -168,11 +169,12 @@ class ExpensePush
         return $payload;
     }
 
-    private function candidates(int $limit, ?array $ids, ?string $from)
+    private function candidates(int $limit, ?array $ids, ?string $from, bool $requireCode = true)
     {
-        $query = $this->baseQuery($ids, $from)
-            ->whereNotNull('t.odoo_category_code')
-            ->where('t.odoo_category_code', '<>', '');
+        $query = $this->baseQuery($ids, $from);
+        if ($requireCode) {
+            $query->whereNotNull('t.odoo_category_code')->where('t.odoo_category_code', '<>', '');
+        }
 
         if ($ids === null) {
             // New, or changed since the last push...
@@ -189,6 +191,30 @@ class ExpensePush
             ->orderBy('e.id')
             ->limit($limit)
             ->get();
+    }
+
+    /**
+     * Why each of these expenses would not be sent (expense id => reason); sendable ones are left out.
+     */
+    public function explain(array $ids): array
+    {
+        $labels = [0 => 'Pending', 1 => 'Approved', 2 => 'Rejected', 3 => 'Checked', 4 => 'Checked By Reporting', 5 => 'Hold'];
+        $rows = DB::table('expenses as e')->leftJoin('expenses_types as t', 't.id', '=', 'e.expenses_type')
+            ->whereIn('e.id', $ids)->get(['e.id', 'e.checker_status', 't.name', 't.odoo_category_code'])->keyBy('id');
+
+        $reasons = [];
+        foreach ($ids as $id) {
+            $row = $rows->get($id);
+            if (!$row) {
+                $reasons[$id] = 'not found';
+            } elseif (!in_array((int) $row->checker_status, self::PUSH_STATUSES, true)) {
+                $reasons[$id] = 'status is ' . ($labels[(int) $row->checker_status] ?? $row->checker_status) . '; only Checked / Approved expenses go to Odoo';
+            } elseif (trim((string) $row->odoo_category_code) === '') {
+                $reasons[$id] = 'expense type "' . $row->name . '" has no Odoo Category Code';
+            }
+        }
+
+        return $reasons;
     }
 
     private function unmappedCount(?array $ids, ?string $from): int

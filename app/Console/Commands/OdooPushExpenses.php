@@ -51,7 +51,16 @@ class OdooPushExpenses extends Command
 
         if ($dryRun) {
             foreach ($result['payloads'] as $payload) {
+                if ($payload['expense_category_code'] === '') {
+                    $this->warn('Expense ' . $payload['fieldkonnect_expense_id'] . ': no Odoo Category Code on its type yet, it will not be sent until one is filled in.');
+                }
                 $this->line(json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            }
+        }
+
+        foreach ($ids ? $push->explain($ids) : [] as $id => $reason) {
+            if (!$dryRun || !str_contains($reason, 'Odoo Category Code')) {
+                $this->warn("Expense {$id} not sent: {$reason}");
             }
         }
 
