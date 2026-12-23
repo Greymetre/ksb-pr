@@ -1024,12 +1024,16 @@ $user->update([
 | ACCRUAL START DATE
 |--------------------------------------------------------------------------
 | If last_leave_accrual_date exists → next day
-| Else → joining date
+| Else → start counting from today. Never count back from the joining date:
+| that added years of past working days to the balance in one go.
 */
 
-$accrualStartDate = $user->last_leave_accrual_date
-    ? Carbon::parse($user->last_leave_accrual_date)->addDay()
-    : $joiningDate->copy();
+if (!$user->last_leave_accrual_date) {
+    // Mark today as the starting point; counting begins from tomorrow.
+    $user->update(['last_leave_accrual_date' => $todayDate]);
+}
+
+$accrualStartDate = Carbon::parse($user->last_leave_accrual_date)->addDay();
 
 /*
 |--------------------------------------------------------------------------
