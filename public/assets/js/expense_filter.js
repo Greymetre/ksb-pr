@@ -1,38 +1,43 @@
 
-function checkPageLoad() {
-    if (performance.navigation.type === 1) {
-        if (localStorage.getItem('payroll')) {
-            localStorage.removeItem('payroll');
+// Saved filters are kept only while moving between expense pages (list -> view/edit -> back).
+// On a reload, or when the list is opened from any other page (e.g. the sidebar), start clean
+// so no hidden filter (like an old Expense Type) narrows the listing.
+var EXPENSE_FILTER_KEYS = ['payroll', 'executive_id', 'expenses_type', 'branch_id', 'division_id',
+    'expense_id', 'status', 'start_date', 'end_date', 'attechments'];
+
+function clearExpenseFilters() {
+    EXPENSE_FILTER_KEYS.forEach(function (key) {
+        localStorage.removeItem(key);
+    });
+    // DataTables stateSave keeps the search box value / page; drop it too.
+    Object.keys(localStorage).forEach(function (key) {
+        if (key.indexOf('DataTables_getallexpenses') === 0) {
+            localStorage.removeItem(key);
         }
-        if (localStorage.getItem('executive_id')) {
-            localStorage.removeItem('executive_id');
-        }
-        if (localStorage.getItem('expenses_type')) {
-            localStorage.removeItem('expenses_type');
-        }
-        if (localStorage.getItem('branch_id')) {
-            localStorage.removeItem('branch_id');
-        }
-        if (localStorage.getItem('division_id')) {
-            localStorage.removeItem('division_id');
-        }
-        if (localStorage.getItem('expense_id')) {
-            localStorage.removeItem('expense_id');
-        }
-        if (localStorage.getItem('status')) {
-            localStorage.removeItem('status');
-        }
-        if (localStorage.getItem('start_date')) {
-            localStorage.removeItem('start_date');
-        }
-        if (localStorage.getItem('end_date')) {
-            localStorage.removeItem('end_date');
-        }
-    } else { }
+    });
 }
-document.addEventListener('DOMContentLoaded', function () {
-    checkPageLoad();
-});
+
+function checkPageLoad() {
+    var navType = '';
+    var entries = (window.performance && performance.getEntriesByType) ? performance.getEntriesByType('navigation') : [];
+    if (entries.length) {
+        navType = entries[0].type;
+    } else if (window.performance && performance.navigation) {
+        navType = performance.navigation.type === 1 ? 'reload' : (performance.navigation.type === 2 ? 'back_forward' : 'navigate');
+    }
+
+    var fromExpensePage = false;
+    try {
+        var ref = document.referrer ? new URL(document.referrer) : null;
+        fromExpensePage = !!ref && ref.origin === window.location.origin && /\/expenses(\/|$)/.test(ref.pathname);
+    } catch (e) { }
+
+    if (navType === 'reload' || (navType !== 'back_forward' && !fromExpensePage)) {
+        clearExpenseFilters();
+    }
+}
+// Run right away (before the DataTable and the restore code below read localStorage).
+checkPageLoad();
 
 
 

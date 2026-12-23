@@ -559,13 +559,13 @@
 
      function resetFilter() {
        localStorage.setItem("is_reset", '1');
-       localStorage.setItem("payroll", '');
-       localStorage.setItem("executive_id", '');
-       localStorage.setItem("start_date", '');
-       localStorage.setItem("end_date", '');
-       localStorage.setItem("status", '');
-       localStorage.setItem("expense_id", '');
-       localStorage.setItem("division_id", '');
+       // clear every saved filter (expense type, branch, attachments and the table search were missed before)
+       if (typeof clearExpenseFilters === 'function') {
+         clearExpenseFilters();
+       }
+       if (typeof oTable !== 'undefined' && oTable.state) {
+         oTable.state.clear();
+       }
        fetch(removeSessionUrl, {
          method: 'POST',
          headers: {
