@@ -15,6 +15,7 @@ Setup, testing and go-live steps for the Odoo push integration. The API spec for
 | Monthly attendance (Odoo reads) | `GET /api/v1/odoo/attendance` (spec: [attendance-api.md](attendance-api.md)); previous month frozen into `odoo_attendance_exports` on the 1st at 01:00 IST | Built, ready for Odoo testing |
 | Employee leaves (Odoo reads) | `GET /api/v1/odoo/leaves` (spec: [leave-api.md](leave-api.md)); live from `leaves`, filters `month`, `employee_code`, `status` | Built, ready for Odoo testing |
 | Orders (Odoo reads) | `GET /api/v1/odoo/orders`; live, one record per order with nested lines, incremental with `updated_since` | Built, ready for Odoo testing |
+| Expenses (Odoo reads) | `GET /api/v1/odoo/expenses` (spec: [expense-api.md](expense-api.md)); live, a new expense shows up as soon as it is created, incremental with `updated_since` | Built, ready for Odoo testing |
 | Parties, leave balance, order dispatch, invoices, outstanding | — | Not started |
 
 ## How it works
@@ -136,6 +137,16 @@ Odoo **reads** attendance with the same `X-API-Key` as party prices. Both test a
 - Ship qty / balance qty are **not** sent: dispatch is done in Odoo.
 - `odoo_party_id` = customer's "Odoo Code" (`customers.sap_code`); `odoo_product_id` = `products.odoo_product_id`. Both are null until the record is linked to Odoo.
 - Deleted orders (hard delete or `deleted_at`) simply stop appearing; Odoo cannot see deletions through `updated_since`.
+
+## Expenses (Odoo reads from FieldKonnect)
+
+`app/Http/Controllers/Api/Odoo/ExpenseController.php`, route `GET /api/v1/odoo/expenses`. Live read of `expenses` + `users` + `expenses_types` + bills from `media` (collection `expense_file`), no migration. Logs with `entity=expenses`.
+
+- A new expense is in the API the moment it is saved (app or CRM); nothing to push or schedule on our side.
+- `updated_since`: an expense is returned when the expense row **or one of its bills** changed at or after that time (`GREATEST(expenses.updated_at, MAX(media.updated_at))`), oldest change first. Status changes go through Eloquent, so `updated_at` moves on check / approve / reject / hold.
+- `status` = `expenses.checker_status`: 0 Pending, 1 Approved, 2 Rejected, 3 Checked, 4 Checked By Reporting, 5 Hold.
+- Other filters: `from_date` / `to_date` (expense date), `status`, `employee_code`, `expense_id`. Max 200 per page.
+- Deleting an expense hard-deletes the row, so Odoo cannot see deletions through `updated_since`.
 
 ## Setup on the server (one time)
 
