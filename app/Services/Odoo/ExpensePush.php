@@ -145,7 +145,7 @@ class ExpensePush
         }
 
         $date = $this->date($expense->date);
-        $typeName = ucwords((string) $expense->type_name);
+        $typeName = trim((string) $expense->type_name);
 
         $payload = [
             'fieldkonnect_expense_id' => 'FK-EXP-' . $expense->id,
