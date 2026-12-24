@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\CheckIn;
 use App\Models\Customers;
 use App\Models\MasterDistributor;
+use App\Models\MobileUserLoginDetails;
 use App\Models\SecondaryCustomer;
 use App\Models\User;
 use App\Models\UserLiveLocation;
@@ -24,8 +25,11 @@ use Illuminate\Support\Facades\Auth;
  */
 class DistanceTravelledReport
 {
-    /** A live location is expected this often between punch-in and punch-out. */
-    public const LIVE_INTERVAL_MINUTES = 12;
+    /**
+     * The Duke app sends a live location every 3 minutes between punch-in and
+     * punch-out; updateLiveLocation drops points less than 170 seconds apart.
+     */
+    public const LIVE_INTERVAL_MINUTES = 3;
 
     /** A longer silence than this counts as a tracking gap. */
     public const GAP_MINUTES = 20;
@@ -66,7 +70,7 @@ class DistanceTravelledReport
             // users.branch_id can hold several ids: "3,7"
             ->when($filters['branch_id'] ?? null, fn ($q, $id) => $q->whereRaw('FIND_IN_SET(?, branch_id)', [$id]))
             ->when($filters['active'] ?? null, fn ($q, $active) => $q->where('active', $active))
-            ->get(['id', 'active', 'name', 'mobile', 'employee_codes', 'designation_id', 'division_id', 'branch_id', 'reportingid']);
+            ->get(['id', 'active', 'name', 'mobile', 'employee_codes', 'designation_id', 'division_id', 'branch_id', 'reportingid', 'device_type']);
 
         $branches = Branch::pluck('branch_name', 'id');
         $branchName = fn ($user) => collect(explode(',', (string) $user->branch_id))
@@ -76,6 +80,9 @@ class DistanceTravelledReport
         ))->values();
 
         $ids = $users->pluck('id');
+        // the app reports its platform at login and on every session sync; the latest row wins
+        $devices = MobileUserLoginDetails::whereIn('user_id', $ids)->orderBy('updated_at')->orderBy('id')
+            ->pluck('device_type', 'user_id');
         $attendances = Attendance::whereIn('user_id', $ids)->where('punchin_date', $date)->whereNull('deleted_at')
             ->orderBy('punchin_time')->get()->groupBy('user_id')->map->first();
         $checkins = CheckIn::whereIn('user_id', $ids)->where('checkin_date', $date)->whereNull('deleted_at')
@@ -103,6 +110,7 @@ class DistanceTravelledReport
                 (string) $user->name,
                 (string) $user->active,
                 (string) $user->mobile,
+                $this->deviceName($devices[$user->id] ?? null) ?: $this->deviceName($user->device_type),
                 (string) ($user->getdesignation->designation_name ?? ''),
                 (string) ($user->getdivision->division_name ?? ''),
                 $branchName($user),
@@ -297,6 +305,16 @@ class DistanceTravelledReport
             'longest' => $longest,
             'status' => $status,
         ];
+    }
+
+    /** The app sends "android" or "ios"; blank when the user never logged in to the app. */
+    private function deviceName(?string $type): string
+    {
+        return match (true) {
+            stripos((string) $type, 'android') !== false => 'Android',
+            preg_match('/ios|iphone|ipad/i', (string) $type) === 1 => 'iPhone',
+            default => '',
+        };
     }
 
     private function visitKey($visit): string
