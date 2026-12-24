@@ -20,3 +20,7 @@ yarn-error.log
 /netProject
 *.DS_Store
 /docs
+
+# Postman local workspace files (hold real API keys)
+/postman/
+/.postman/
