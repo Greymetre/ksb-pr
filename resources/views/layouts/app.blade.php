@@ -3255,7 +3255,7 @@
                 </li>
                 @endif
                 <li class="fk-menu-section"><span>Reports</span></li>
-                @if(auth()->user()->can('reports') || auth()->user()->can('promotional_activity_report'))
+                @if(auth()->user()->can('reports') || auth()->user()->can('promotional_activity_report') || auth()->user()->can('distance_travelled_report'))
                 <li class="nav-link {{ request()->is('reports*') ? 'active' : '' }}">
                     <a class="collapsed hoveradd" data-toggle="collapse" href="#tasksMenu" aria-expanded="false">
                         <i class="material-icons icon">airplay</i>
@@ -3273,9 +3273,9 @@
                                    </a>
                                  </li>
                                  @endif -->
-                            @if(auth()->user()->can('reports_sale') || auth()->user()->can('promotional_activity_report'))
+                            @if(auth()->user()->can('reports_sale') || auth()->user()->can('promotional_activity_report') || auth()->user()->can('distance_travelled_report'))
                             <li
-                                class="nav-link-btn add_icon {{ request()->is('reports/reports_sale*') || request()->is('reports/user_performance*') || request()->is('reports/promotional_activity*') || request()->is('reports/fos_rating*') || request()->is('reports/primary_sales*') || request()->is('reports/secondary_sales*') || request()->is('reports/product_analysis_qty*') || request()->is('reports/product_analysis_branch*') || request()->is('reports/product_analysis_value*') || request()->is('reports/group_wise_analysis*') || request()->is('reports/asm_rating*') || request()->is('reports/ch_rating*') ? 'active' : '' }}">
+                                class="nav-link-btn add_icon {{ request()->is('reports/reports_sale*') || request()->is('reports/user_performance*') || request()->is('reports/promotional_activity*') || request()->is('reports/distance_travelled*') || request()->is('reports/fos_rating*') || request()->is('reports/primary_sales*') || request()->is('reports/secondary_sales*') || request()->is('reports/product_analysis_qty*') || request()->is('reports/product_analysis_branch*') || request()->is('reports/product_analysis_value*') || request()->is('reports/group_wise_analysis*') || request()->is('reports/asm_rating*') || request()->is('reports/ch_rating*') ? 'active' : '' }}">
                                 <a class="hoveradd" data-toggle="collapse" href="#salesReportsMenu"
                                     aria-expanded="false">
                                     <i class="material-icons icon">point_of_sale</i>
@@ -3357,6 +3357,15 @@
                                                 <i class="material-icons icon">campaign</i>
                                                 <span>Promotional Activity Report</span>
                                                 <div class="d-none mobile_hide">Promotional Activity Report</div>
+                                            </a>
+                                        </li>
+                                        @endif
+                                        @if(auth()->user()->can('distance_travelled_report'))
+                                        <li class="nav-link-btn {{ request()->is('reports/distance_travelled*') ? 'active' : '' }}">
+                                            <a class="hoveradd2" href="{{ route('reports.distance_travelled') }}">
+                                                <i class="material-icons icon">route</i>
+                                                <span>Distance Travelled</span>
+                                                <div class="d-none mobile_hide">Distance Travelled</div>
                                             </a>
                                         </li>
                                         @endif
