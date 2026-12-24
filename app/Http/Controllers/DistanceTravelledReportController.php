@@ -41,7 +41,7 @@ class DistanceTravelledReportController extends Controller
         abort_if(Gate::denies('distance_travelled_report'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
         $filters = $request->validate([
-            'designation_id' => ['required', 'integer'],
+            'designation_id' => ['nullable', 'integer'],
             'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today',
                 'after_or_equal:' . now()->subDays(DistanceTravelledReport::HISTORY_DAYS)->toDateString()],
             'user_id' => ['nullable', 'integer'],
@@ -49,6 +49,10 @@ class DistanceTravelledReportController extends Controller
             'branch_id' => ['nullable', 'integer'],
             'active' => ['nullable', 'in:Y,N'],
         ]);
+
+        // all designations together can mean tens of thousands of route points
+        ini_set('memory_limit', '-1');
+        set_time_limit(300);
 
         return Excel::download(
             new DistanceTravelledReportExport($this->report->build($filters)),

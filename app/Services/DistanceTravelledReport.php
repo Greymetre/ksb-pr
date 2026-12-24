@@ -64,7 +64,7 @@ class DistanceTravelledReport
 
         $users = $this->visibleUsers()
             ->with(['getdesignation', 'getdivision', 'reportinginfo'])
-            ->where('designation_id', $filters['designation_id'])
+            ->when($filters['designation_id'] ?? null, fn ($q, $id) => $q->where('designation_id', $id))
             ->when($filters['user_id'] ?? null, fn ($q, $id) => $q->where('id', $id))
             ->when($filters['division_id'] ?? null, fn ($q, $id) => $q->where('division_id', $id))
             // users.branch_id can hold several ids: "3,7"

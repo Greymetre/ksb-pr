@@ -44,9 +44,9 @@
             </select>
           </div>
           <div class="col-md-3">
-            <label for="dt_designation">Designation <span class="fk-dt-req">*</span></label>
-            <select name="designation_id" id="dt_designation" class="form-control select2" required>
-              <option value="">Select Designation</option>
+            <label for="dt_designation">Designation</label>
+            <select name="designation_id" id="dt_designation" class="form-control select2">
+              <option value="">All Designations</option>
               @foreach($designations as $item)<option value="{{ $item->id }}" @selected($item->id === $defaultDesignationId)>{{ $item->designation_name }}</option>@endforeach
             </select>
           </div>
