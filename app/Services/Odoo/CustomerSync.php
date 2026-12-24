@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\DB;
 |--------------------------------------------------------------------------
 | Pulls primary customers / dealers from Odoo into odoo_customers.
 |--------------------------------------------------------------------------
-| Odoo: res.partner / get_fieldkonnect_customer_list (Scenario A, paginated).
+| Odoo: res.partner / get_fieldkonnect_customer_list, ID-based: party_odoo_ids of the
+| customers FieldKonnect already knows, 500 per call (Odoo returns nothing without IDs).
 | Each record: odoo_parent_id, firm_name, contact_person_name, mobile, phone, email,
 | street, street2, city, district, state, pin_code, country, gstin, salesperson,
 | customer_type, customer_type_id, active, is_deleted, created_at, updated_at.
@@ -17,7 +18,9 @@ use Illuminate\Support\Facades\DB;
 |
 | - Upsert key is odoo_parent_id (stored as customer_odoo_id); re-syncing never duplicates.
 | - A record whose updated_at is not newer than the stored one is skipped.
-| - Customers Odoo no longer returns are removed.
+| - Nothing is removed (an ID-based answer is never the full list).
+| - New customers come from Odoo's push (POST /api/v1/fieldkonnect/parties) or
+|   `php artisan odoo:sync-customers --id=80 --id=82`.
 | - customer_id links to FieldKonnect `customers` by Odoo ID first (customers.sap_code,
 |   "Odoo Code" on the customer form = odoo_parent_id), else by GSTIN
 |   (customer_details.gstin_no), else by 10-digit mobile. `customers` is never changed.
@@ -30,6 +33,9 @@ class CustomerSync extends OdooPullSync
     private array $odooCodes = [];
     private array $gstinCache = [];
     private array $mobileCache = [];
+    private ?array $onlyIds = null;
+
+    private const IDS_PER_REQUEST = 500;
 
     public function entity(): string
     {
@@ -42,15 +48,50 @@ class CustomerSync extends OdooPullSync
     }
 
     /**
-     * Rows Odoo no longer returns are removed (only after Odoo was read fully).
+     * Odoo returns customers only for the IDs asked for (ID-based pull, 24 Dec 2026):
+     * every customer FieldKonnect already knows (odoo_customers, or a numeric Odoo code on
+     * customers.sap_code), or only those given to withIds(). New customers arrive by
+     * Odoo's push (POST /api/v1/fieldkonnect/parties) or by `odoo:sync-customers --id=`.
+     */
+    protected function requests(): array
+    {
+        $ids = $this->onlyIds ?? DB::table('odoo_customers')->pluck('customer_odoo_id')
+            ->merge(DB::table('customers')->whereNull('deleted_at')->where('sap_code', 'REGEXP', '^[0-9]+$')->pluck('sap_code'))
+            ->map(fn ($id) => (int) $id)->filter()->unique()->sort()->values()->all();
+
+        return array_map(fn ($chunk) => ['party_odoo_ids' => $chunk], array_chunk($ids, self::IDS_PER_REQUEST));
+    }
+
+    protected function mergeRequestIntoRecords(): bool
+    {
+        return false;
+    }
+
+    protected function pageSize(): int
+    {
+        return 500;
+    }
+
+    /** Pull only these Odoo partner ids (e.g. a new customer) */
+    public function withIds(array $ids): self
+    {
+        $this->onlyIds = array_values(array_unique(array_filter(array_map([ProductSync::class, 'idFrom'], $ids))));
+
+        return $this;
+    }
+
+    /**
+     * Nothing is deleted: Odoo now returns only the IDs asked for, so a customer missing
+     * from the answer is not proof it is gone.
      */
     protected function prepare(array $records): void
     {
-        $ids = array_values(array_filter(array_map(fn ($r) => $this->odooId($r), $records)));
+        $this->loadOdooCodes();
+    }
 
-        DB::table('odoo_customers')->whereNotIn('customer_odoo_id', $ids ?: [0])->delete();
-
-        // Oldest customer wins when two share an Odoo code
+    /** Oldest customer wins when two share an Odoo code */
+    private function loadOdooCodes(): void
+    {
         $this->odooCodes = [];
         DB::table('customers')->whereNull('deleted_at')
             ->whereNotNull('sap_code')->where('sap_code', '!=', '')
@@ -59,6 +100,58 @@ class CustomerSync extends OdooPullSync
             ->each(function ($c) {
                 $this->odooCodes[trim((string) $c->sap_code)] ??= (int) $c->id;
             });
+    }
+
+    /**
+     * One party PUSHED by Odoo ("Sync to FieldKonnect", POST /api/v1/fieldkonnect/parties).
+     * Odoo's push payload is mapped to the pull record and saved by the same upsert();
+     * nothing is removed (that is only done by the full pull). A party can be pushed again
+     * to update it.
+     *
+     * @return array{status: string, customer_id: ?int, errors?: array}
+     */
+    public function receive(array $payload, string $correlationId): array
+    {
+        $odooId = ProductSync::idFrom($payload['external_id'] ?? null);
+        $billing = is_array($payload['billing_address'] ?? null) ? $payload['billing_address'] : [];
+        $join = fn (...$parts) => implode(', ', array_filter(array_map(fn ($p) => trim((string) $p), $parts))) ?: null;
+
+        $this->odooCodes = [];
+        if ($odooId) {
+            $id = DB::table('customers')->whereNull('deleted_at')->where('sap_code', (string) $odooId)->orderBy('id')->value('id');
+            if ($id) {
+                $this->odooCodes[(string) $odooId] = (int) $id;
+            }
+        }
+
+        $record = [
+            'odoo_parent_id' => $odooId,
+            'firm_name' => trim((string) ($payload['legal_name'] ?? '')) ?: trim((string) ($payload['trade_name'] ?? '')),
+            'contact_person_name' => $payload['contact_person'] ?? null,
+            'mobile' => $payload['mobile'] ?? null,
+            'phone' => $payload['alternate_mobile'] ?? null,
+            'email' => $payload['email'] ?? null,
+            'street' => $billing['address_line_1'] ?? null,
+            'street2' => $join($billing['address_line_2'] ?? null, $billing['landmark'] ?? null),
+            'city' => $billing['city_name'] ?? $payload['area_territory_name'] ?? null,
+            'district' => $billing['district_name'] ?? null,
+            'state' => $billing['state_name'] ?? $payload['sales_zone_name'] ?? null,
+            'pin_code' => $billing['pincode'] ?? null,
+            'country' => $billing['country_name'] ?? null,
+            'gstin' => $payload['gst_number'] ?? null,
+            'salesperson' => $payload['sales_employee_code'] ?? null,
+            'customer_type' => $payload['party_type'] ?? null,
+            'active' => $payload['active'] ?? true,
+            'is_deleted' => $payload['is_deleted'] ?? false,
+            'created_at' => $payload['created_at'] ?? null,
+            'updated_at' => $payload['updated_at'] ?? null,
+            'push_payload' => $payload,
+        ];
+
+        $result = $this->upsert($record, $correlationId);
+        $customerId = $odooId ? DB::table('odoo_customers')->where('customer_odoo_id', $odooId)->value('customer_id') : null;
+
+        return $result + ['customer_id' => $customerId ? (int) $customerId : null];
     }
 
     protected function upsert(array $record, string $correlationId): array

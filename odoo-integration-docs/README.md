@@ -10,13 +10,16 @@ Setup, testing and go-live steps for the Odoo push integration. The API spec for
 | CRM "Odoo Sync" menu | Integrations → Odoo Sync → Sync Overview (`/odoo-sync`), Category / Sub Category / Product / Primary Customer pages (Party Wise Pricing page removed; the push API still stores prices) | Built |
 | Category Master Odoo (pull) | Odoo `product.category` / `get_fieldkonnect_category_list` → `odoo_categories` (only Column Coupler, HDPE Pipe, PVC Pipes; key `category_odoo_id`), page `/odoo-sync/categories` | Built, cron twice a day |
 | Sub Category Master Odoo (pull) | Odoo `product.category` / `get_fieldkonnect_subcategory_list` (one call per synced `category_odoo_id`) → `odoo_subcategories`, page `/odoo-sync/subcategories` | Built, cron twice a day |
-| Product Master Odoo (pull) | Odoo `product.product` / `get_fieldkonnect_product_list` (one call per synced `category_odoo_id`; kept only when the sub-category is synced too) → `odoo_products`, page `/odoo-sync/products` | Built, cron twice a day |
-| Primary Customer Odoo (pull) | Odoo `res.partner` / `get_fieldkonnect_customer_list` (paginated, key `odoo_parent_id`) → `odoo_customers`, page `/odoo-sync/customers` | Built, cron twice a day (06:30, 18:30) |
+| Product Master Odoo (pull) | Odoo `product.product` / `get_fieldkonnect_product_list` (ID-based: `product_odoo_ids` of the products already known, 500 per call; FieldKonnect product only when category and sub-category are synced; nothing deleted; new ids via push or `odoo:sync-products --id=`) → `odoo_products`, page `/odoo-sync/products` | Built, cron twice a day |
+| Primary Customer Odoo (pull) | Odoo `res.partner` / `get_fieldkonnect_customer_list` (ID-based: `party_odoo_ids` of the customers already known, 500 per call, key `odoo_parent_id`; nothing deleted; new ids via push or `odoo:sync-customers --id=`) → `odoo_customers`, page `/odoo-sync/customers` | Built, cron twice a day (06:30, 18:30) |
 | Monthly attendance (Odoo reads) | `GET /api/v1/odoo/attendance` (spec: [attendance-api.md](attendance-api.md)); previous month frozen into `odoo_attendance_exports` on the 1st at 01:00 IST | Built, ready for Odoo testing |
 | Employee leaves (Odoo reads) | `GET /api/v1/odoo/leaves` (spec: [leave-api.md](leave-api.md)); live from `leaves`, filters `month`, `employee_code`, `status` | Built, ready for Odoo testing |
 | Orders (Odoo reads) | `GET /api/v1/odoo/orders`; live, one record per order with nested lines, incremental with `updated_since` | Built, ready for Odoo testing |
 | Expenses (Odoo reads) | `GET /api/v1/odoo/expenses` (spec: [expense-api.md](expense-api.md)); live, a new expense shows up as soon as it is created, incremental with `updated_since` | Built, ready for Odoo testing |
 | Expense push to Odoo | FieldKonnect calls Odoo `hr.expense` / `upsert_fieldkonnect_expense` once for every **Checked** expense dated from 1 Jan 2027 (`odoo:push-expenses`, every 5 minutes) | Built, off until `ODOO_EXPENSE_PUSH=true` |
+| Product push from Odoo | `POST /api/v1/fieldkonnect/products` (spec: [master-push-api.md](master-push-api.md)); Odoo's "Sync to FieldKonnect" button, one product per call → `odoo_products` (+ FieldKonnect product when its category/sub-category is synced), same save as the pull | Built, ready for Odoo testing |
+| Customer / distributor push from Odoo | `POST /api/v1/fieldkonnect/parties` (spec: [master-push-api.md](master-push-api.md)); one party per call, can be pushed again to update → `odoo_customers`, same save as the pull | Built, ready for Odoo testing |
+| Employee push from Odoo | `POST /api/v1/fieldkonnect/employees` | Not started (on hold) |
 | Parties, leave balance, order dispatch, invoices, outstanding | — | Not started |
 
 ## How it works
@@ -45,7 +48,8 @@ Odoo ──POST──► /api/v1/odoo/party-prices   (same URL for testing and p
 |---|---|
 | `database/migrations/2026_09_21_100000_create_odoo_integration_tables.php` | Creates the 4 tables below |
 | `app/Models/OdooApiClient.php` | API key model (only a SHA-256 hash of the key is stored) |
-| `app/Http/Middleware/VerifyOdooApiKey.php` | `odoo.key` middleware: checks `X-API-Key` and sets the mode |
+| `app/Http/Middleware/VerifyOdooApiKey.php` | `odoo.key` middleware: checks `X-API-Key` (or `Authorization: Bearer <key>`) and sets the mode |
+| `app/Http/Controllers/Api/Odoo/MasterReceiveController.php` | Odoo master push receivers: `v1/fieldkonnect/products`, `v1/fieldkonnect/parties` (save via `ProductSync::receive` / `CustomerSync::receive`) |
 | `app/Services/Odoo/PartyPriceSync.php` | Validates, links party/product, upserts |
 | `app/Http/Controllers/Api/Odoo/PartyPriceController.php` | POST (receive) and GET (read back) |
 | `app/Console/Commands/OdooClient.php` | `php artisan odoo:client` to create, list or revoke keys |

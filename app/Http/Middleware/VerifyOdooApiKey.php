@@ -14,7 +14,8 @@ class VerifyOdooApiKey
     |--------------------------------------------------------------------------
     | Protects the Odoo push endpoints (/api/v1/odoo/*).
     |--------------------------------------------------------------------------
-    | Odoo sends its key in the "X-API-Key" header. The key's mode (test/live)
+    | Protects /api/v1/fieldkonnect/* too (Odoo's outbound master push).
+    | Odoo sends its key in the "X-API-Key" header, or as "Authorization: Bearer <key>". The key's mode (test/live)
     | decides which table the data goes to - see odoo-integration-docs/README.md.
     */
     public function handle(Request $request, Closure $next)
@@ -25,7 +26,7 @@ class VerifyOdooApiKey
         }
         $request->attributes->set('correlation_id', $correlationId);
 
-        $providedKey = (string) $request->header('X-API-Key');
+        $providedKey = (string) ($request->header('X-API-Key') ?: $request->bearerToken());
 
         $client = $providedKey === ''
             ? null
@@ -42,7 +43,7 @@ class VerifyOdooApiKey
                 'success' => false,
                 'error' => [
                     'code' => 'UNAUTHORIZED',
-                    'message' => 'Missing or invalid X-API-Key header',
+                    'message' => 'Missing or invalid API key (X-API-Key or Authorization: Bearer)',
                     'details' => [],
                 ],
                 'correlation_id' => $correlationId,

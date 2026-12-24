@@ -39,6 +39,7 @@ use App\Http\Controllers\Api\Odoo\AttendanceController as OdooAttendanceControll
 use App\Http\Controllers\Api\Odoo\LeaveController as OdooLeaveController;
 use App\Http\Controllers\Api\Odoo\OrderController as OdooOrderController;
 use App\Http\Controllers\Api\Odoo\ExpenseController as OdooExpenseController;
+use App\Http\Controllers\Api\Odoo\MasterReceiveController as OdooMasterReceiveController;
 use App\Http\Controllers\Api\MspActivityController;
 use App\Http\Controllers\Api\ComplaintApiController;
 use App\Http\Controllers\Api\ServiceBillController;
@@ -112,6 +113,11 @@ Route::prefix('v1/odoo')->middleware('odoo.key')->group(function () {
     Route::get('leaves', [OdooLeaveController::class, 'index']);
     Route::get('orders', [OdooOrderController::class, 'index']);
     Route::get('expenses', [OdooExpenseController::class, 'index']);
+});
+// Odoo "Sync to FieldKonnect" master push (odoo-integration-docs/master-push-api.md)
+Route::prefix('v1/fieldkonnect')->middleware('odoo.key')->group(function () {
+    Route::post('products', [OdooMasterReceiveController::class, 'products']);
+    Route::post('parties', [OdooMasterReceiveController::class, 'parties']);
 });
 Route::get('master-distributors/supervisors', [MasterDistributorApiController::class, 'getSupervisors']);
 Route::get('master-distributors/contact-personss', [MasterDistributorApiController::class, 'contactPersonList']);

@@ -10,16 +10,17 @@ use Illuminate\Console\Command;
 | Scheduled twice a day in app/Console/Kernel.php. See odoo-integration-docs/README.md
 |
 |   php artisan odoo:sync-products
+|   php artisan odoo:sync-products --id=123 --id=456   (fetch / add these Odoo ids)
 */
 class OdooSyncProducts extends Command
 {
-    protected $signature = 'odoo:sync-products';
+    protected $signature = 'odoo:sync-products {--id=* : Only these Odoo ids (default: every product FieldKonnect already has)}';
 
     protected $description = 'Pull products from Odoo (Product Master Odoo)';
 
     public function handle(ProductSync $sync)
     {
-        $result = $sync->run();
+        $result = ($this->option('id') ? $sync->withIds($this->option('id')) : $sync)->run();
 
         $this->table(['Received', 'Created', 'Updated', 'Skipped', 'Failed', 'HTTP'], [[
             $result['received'], $result['created'], $result['updated'], $result['skipped'], $result['failed'], $result['status_code'],

@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\DB;
 |--------------------------------------------------------------------------
 | Pulls products from Odoo into odoo_products.
 |--------------------------------------------------------------------------
-| Odoo: product.product / get_fieldkonnect_product_list, called once per
-| Odoo category (odoo_categories.category_odoo_id), paginated.
+| Odoo: product.product / get_fieldkonnect_product_list, ID-based: product_odoo_ids of
+| the products FieldKonnect already knows, 500 per call (Odoo returns nothing without IDs).
 | Each record: product_odoo_id, product_name, category_odoo_id, subcategory_odoo_id,
 | subcategory_name, uom_id, uom_name, mrp, standard_price, gst_percent, active,
 | is_deleted, created_at, updated_at.
@@ -23,7 +23,9 @@ use Illuminate\Support\Facades\DB;
 |   (product_id); the rest keep it null. A product with no sub-category goes under its
 |   category's placeholder sub-category (subcategory_odoo_id = category_odoo_id,
 |   see SubcategorySync), when there is one.
-| - Upsert key is product_odoo_id; re-syncing never duplicates.
+| - Upsert key is product_odoo_id; re-syncing never duplicates. Nothing is removed
+|   (an ID-based answer is never the full list). New products come from Odoo's push
+|   (POST /api/v1/fieldkonnect/products) or `php artisan odoo:sync-products --id=8432`.
 | - A record whose updated_at is not newer than the stored one is skipped.
 | - Odoo is the master for FieldKonnect `products`: the matching product (by
 |   odoo_product_id, else by name) gets odoo_product_id, Odoo's name, category,
@@ -43,6 +45,9 @@ class ProductSync extends OdooPullSync
     private array $fkCategories = [];
     private array $fkSubcategories = [];
     private array $unitCache = [];
+    private ?array $onlyIds = null;
+
+    private const IDS_PER_REQUEST = 500;
 
     public function entity(): string
     {
@@ -60,9 +65,79 @@ class ProductSync extends OdooPullSync
     }
 
     /**
-     * One read per Odoo category (Scenario C: products under a category id).
+     * Odoo returns products only for the IDs asked for (ID-based pull, 24 Dec 2026):
+     * every product FieldKonnect already knows (odoo_products / products.odoo_product_id),
+     * or only those given to withIds(). New products arrive by Odoo's push
+     * (POST /api/v1/fieldkonnect/products) or by `odoo:sync-products --id=`.
      */
     protected function requests(): array
+    {
+        $this->loadMasters();
+
+        $ids = $this->onlyIds ?? DB::table('odoo_products')->whereNotNull('product_odoo_id')->pluck('product_odoo_id')
+            ->merge(DB::table('products')->whereNotNull('odoo_product_id')->pluck('odoo_product_id'))
+            ->map(fn ($id) => (int) $id)->filter()->unique()->sort()->values()->all();
+
+        return array_map(fn ($chunk) => ['product_odoo_ids' => $chunk], array_chunk($ids, self::IDS_PER_REQUEST));
+    }
+
+    protected function mergeRequestIntoRecords(): bool
+    {
+        return false;
+    }
+
+    /** Pull only these Odoo product ids (e.g. a new product) */
+    public function withIds(array $ids): self
+    {
+        $this->onlyIds = array_values(array_unique(array_filter(array_map([self::class, 'idFrom'], $ids))));
+
+        return $this;
+    }
+
+    /**
+     * One product PUSHED by Odoo ("Sync to FieldKonnect", POST /api/v1/fieldkonnect/products).
+     * Odoo's push payload is mapped to the pull record and saved by the same upsert();
+     * nothing is removed (that is only done by the full pull).
+     *
+     * @return array{status: string, linked: bool, errors?: array}
+     */
+    public function receive(array $payload, string $correlationId): array
+    {
+        $this->loadMasters();
+
+        $record = [
+            'product_odoo_id' => self::idFrom($payload['external_id'] ?? null),
+            'product_name' => trim((string) ($payload['product_name'] ?? '')) ?: trim((string) ($payload['display_name'] ?? '')),
+            'category_odoo_id' => self::idFrom($payload['category_external_id'] ?? null) ?: null,
+            'subcategory_odoo_id' => self::idFrom($payload['subcategory_external_id'] ?? null) ?: null,
+            'subcategory_name' => $payload['subcategory_code'] ?? null,
+            'uom_name' => $payload['uom_name'] ?? $payload['uom_code'] ?? null,
+            'mrp' => $payload['mrp'] ?? null,
+            'standard_price' => $payload['standard_price'] ?? null,
+            'gst_percent' => $payload['gst_percent'] ?? null,
+            'active' => $payload['active'] ?? true,
+            'is_deleted' => $payload['is_deleted'] ?? false,
+            'created_at' => $payload['created_at'] ?? null,
+            'updated_at' => $payload['updated_at'] ?? null,
+            'push_payload' => $payload,
+        ];
+        $record = $this->transform([$record])[0];
+
+        return $this->upsert($record, $correlationId) + ['linked' => $this->isSynced($record)];
+    }
+
+    /** "product.category:14" / "product.product:9707" / 14 => 14 */
+    public static function idFrom($value): int
+    {
+        if (is_int($value) || (is_string($value) && ctype_digit($value))) {
+            return (int) $value;
+        }
+
+        return preg_match('/:(\d+)$/', (string) $value, $m) ? (int) $m[1] : 0;
+    }
+
+    /** Synced categories / sub-categories and their FieldKonnect ids */
+    private function loadMasters(): void
     {
         $this->categoryOdooIds = DB::table('odoo_categories')
             ->whereNotNull('category_odoo_id')
@@ -79,13 +154,6 @@ class ProductSync extends OdooPullSync
 
         $this->fkCategories = DB::table('categories')->whereNotNull('odoo_category_id')->pluck('id', 'odoo_category_id')->all();
         $this->fkSubcategories = DB::table('subcategories')->whereNotNull('odoo_subcategory_id')->pluck('id', 'odoo_subcategory_id')->all();
-
-        return DB::table('odoo_categories')
-            ->whereNotNull('category_odoo_id')
-            ->orderBy('category_odoo_id')
-            ->pluck('category_odoo_id')
-            ->map(fn ($odooId) => ['category_odoo_id' => (int) $odooId])
-            ->all();
     }
 
     /**
@@ -115,33 +183,22 @@ class ProductSync extends OdooPullSync
     }
 
     /**
-     * Rows Odoo no longer returns are removed (only after Odoo was read fully).
+     * Nothing is deleted: Odoo now returns only the IDs asked for, so a product missing
+     * from the answer is not proof it is gone. A returned product whose category /
+     * sub-category is no longer synced drops off Product List.
      */
     protected function prepare(array $records): void
     {
-        $ids = array_values(array_filter(array_map(fn ($r) => (int) ($r['product_odoo_id'] ?? 0), $records)));
-        $names = array_values(array_filter(array_map(fn ($r) => mb_strtolower(trim((string) ($r['product_name'] ?? ''))), $records)));
-        $syncedIds = array_values(array_filter(array_map(
-            fn ($r) => $this->isSynced($r) ? (int) ($r['product_odoo_id'] ?? 0) : 0,
+        $unsyncedIds = array_values(array_filter(array_map(
+            fn ($r) => $this->isSynced($r) ? 0 : (int) ($r['product_odoo_id'] ?? 0),
             $records
         )));
 
-        DB::table('odoo_products')
-            ->whereNotNull('product_odoo_id')
-            ->whereNotIn('product_odoo_id', $ids ?: [0])
-            ->delete();
-
-        // Rows synced before product_odoo_id existed: kept only if Odoo still has that name
-        DB::table('odoo_products')
-            ->whereNull('product_odoo_id')
-            ->whereNotIn(DB::raw('LOWER(TRIM(product_name))'), $names ?: [''])
-            ->delete();
-
-        // FieldKonnect products no longer in Odoo (or no longer synced) drop off Product List
-        DB::table('products')
-            ->whereNotNull('odoo_product_id')
-            ->whereNotIn('odoo_product_id', $syncedIds ?: [0])
-            ->update(['odoo_product_id' => null, 'updated_at' => now()]);
+        if ($unsyncedIds) {
+            DB::table('products')
+                ->whereIn('odoo_product_id', $unsyncedIds)
+                ->update(['odoo_product_id' => null, 'updated_at' => now()]);
+        }
     }
 
     protected function upsert(array $record, string $correlationId): array

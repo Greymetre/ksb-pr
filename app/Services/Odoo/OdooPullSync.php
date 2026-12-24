@@ -49,6 +49,15 @@ abstract class OdooPullSync
     }
 
     /**
+     * Whether each request's extra args are merged into the records it returned
+     * (off for ID-based reads, where the args are just the list of IDs asked for).
+     */
+    protected function mergeRequestIntoRecords(): bool
+    {
+        return true;
+    }
+
+    /**
      * Called once with every record read from Odoo, before prepare(); a module may
      * add or adjust records here (e.g. a placeholder sub-category).
      */
@@ -91,7 +100,7 @@ abstract class OdooPullSync
                         $extra + ['page' => $page, 'page_size' => $this->pageSize()],
                     ]);
                     foreach ($result['data'] ?? [] as $record) {
-                        $records[] = $record + $extra;
+                        $records[] = $this->mergeRequestIntoRecords() ? $record + $extra : $record;
                     }
 
                     $hasNext = !empty($result['pagination']['has_next']);
