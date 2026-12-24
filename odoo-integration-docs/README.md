@@ -24,6 +24,8 @@ Setup, testing and go-live steps for the Odoo push integration. The API spec for
 
 ## How it works
 
+Rate limit: the `v1/odoo` and `v1/fieldkonnect` groups use limiter `odoo` (600 requests a minute per IP, `RouteServiceProvider`) instead of the default `api` limiter (60 a minute); over it, HTTP 429 `RATE_LIMITED`.
+
 Odoo **pushes** data to FieldKonnect. We do not call Odoo.
 
 ```

@@ -48,5 +48,16 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
+
+        // Odoo integration (/api/v1/odoo/*, /api/v1/fieldkonnect/*): Odoo pushes one record
+        // per request, so bulk syncs need far more than the default 60 a minute.
+        RateLimiter::for('odoo', function (Request $request) {
+            return Limit::perMinute(600)->by('odoo|' . $request->ip())->response(function (Request $request, array $headers) {
+                return response()->json([
+                    'success' => false,
+                    'error' => ['code' => 'RATE_LIMITED', 'message' => 'Too many requests: at most 600 a minute. Retry after ' . ($headers['Retry-After'] ?? 60) . ' seconds.', 'details' => []],
+                ], 429, $headers);
+            });
+        });
     }
 }

@@ -68,6 +68,7 @@ Errors (`success: false`):
 |---|---|---|
 | 401 | `UNAUTHORIZED` | Missing or wrong key |
 | 422 | `VALIDATION_ERROR` | Body is not one JSON object, a required field is missing, or `external_id` has the wrong format |
+| 429 | `RATE_LIMITED` | More than 600 requests a minute; retry after the `Retry-After` seconds |
 | 500 | `INTERNAL_ERROR` | Could not save; nothing was changed |
 
 Every call is logged in `odoo_sync_logs` (entity `products` / `customers`, method `RECEIVE`).

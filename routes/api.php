@@ -106,7 +106,7 @@ Route::middleware('sap.key')->group(function () {
 });
 
 // Odoo -> FieldKonnect push integration (odoo-integration-docs/README.md)
-Route::prefix('v1/odoo')->middleware('odoo.key')->group(function () {
+Route::prefix('v1/odoo')->withoutMiddleware('throttle:api')->middleware(['throttle:odoo', 'odoo.key'])->group(function () {
     Route::post('party-prices', [OdooPartyPriceController::class, 'store']);
     Route::get('party-prices', [OdooPartyPriceController::class, 'index']);
     Route::get('attendance', [OdooAttendanceController::class, 'index']);
@@ -115,7 +115,7 @@ Route::prefix('v1/odoo')->middleware('odoo.key')->group(function () {
     Route::get('expenses', [OdooExpenseController::class, 'index']);
 });
 // Odoo "Sync to FieldKonnect" master push (odoo-integration-docs/master-push-api.md)
-Route::prefix('v1/fieldkonnect')->middleware('odoo.key')->group(function () {
+Route::prefix('v1/fieldkonnect')->withoutMiddleware('throttle:api')->middleware(['throttle:odoo', 'odoo.key'])->group(function () {
     Route::post('products', [OdooMasterReceiveController::class, 'products']);
     Route::post('parties', [OdooMasterReceiveController::class, 'parties']);
 });
