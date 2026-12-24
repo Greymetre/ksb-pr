@@ -1078,6 +1078,7 @@ Route::post('secondary-customers/toggle-active',
     Route::get('reports/promotional_activity/download', [\App\Http\Controllers\PromotionalActivityReportController::class, 'download'])->name('reports.promotional_activity.download');
     Route::get('reports/distance_travelled', [\App\Http\Controllers\DistanceTravelledReportController::class, 'index'])->name('reports.distance_travelled');
     Route::get('reports/distance_travelled/download', [\App\Http\Controllers\DistanceTravelledReportController::class, 'download'])->name('reports.distance_travelled.download');
+    Route::get('reports/distance_travelled/download-date-wise', [\App\Http\Controllers\DistanceTravelledReportController::class, 'downloadDateWise'])->name('reports.distance_travelled.download_date_wise');
     Route::any('reports/fos_rating', [UsersController::class, 'fos_rating']);
     Route::any('reports/asm_rating', [UsersController::class, 'asm_rating']);
     Route::any('reports/ch_rating', [UsersController::class, 'ch_rating']);

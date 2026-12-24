@@ -83,17 +83,8 @@ class DistanceTravelledReport
         // the app reports its platform at login and on every session sync; the latest row wins
         $devices = MobileUserLoginDetails::whereIn('user_id', $ids)->orderBy('updated_at')->orderBy('id')
             ->pluck('device_type', 'user_id');
-        $attendances = Attendance::whereIn('user_id', $ids)->where('punchin_date', $date)->whereNull('deleted_at')
-            ->orderBy('punchin_time')->get()->groupBy('user_id')->map->first();
-        $checkins = CheckIn::whereIn('user_id', $ids)->where('checkin_date', $date)->whereNull('deleted_at')
-            ->orderBy('checkin_time')->get();
-        $names = $this->visitedNames($checkins);
-        $checkins = $checkins->groupBy('user_id');
-        // "time" is when the phone recorded the point; created_at is only the upload time
-        $locations = UserLiveLocation::whereIn('userid', $ids)
-            ->whereBetween('time', [$date . ' 00:00:00', $date . ' 23:59:59'])->whereNull('deleted_at')
-            ->orderBy('time')->orderBy('id')
-            ->get(['id', 'userid', 'latitude', 'longitude', 'time'])->groupBy('userid');
+        [$attendances, $checkins, $locations] = $this->dayRecords($ids, $date);
+        $names = $this->visitedNames($checkins->flatten(1));
 
         $summary = $points = [];
         foreach ($users as $user) {
@@ -146,6 +137,65 @@ class DistanceTravelledReport
         }
 
         return ['summary' => $summary, 'points' => $points];
+    }
+
+    /**
+     * One row per active user: code, name, designation, reporting manager, then the KM of every date.
+     * A day's KM is the same figure build() gives for that date.
+     *
+     * @return array{dates: array<int, string>, rows: array<int, array>}
+     */
+    public function buildDateWise(array $filters): array
+    {
+        $users = $this->visibleUsers()
+            ->with(['getdesignation', 'reportinginfo'])
+            ->where('active', 'Y')
+            ->when($filters['user_id'] ?? null, fn ($q, $id) => $q->where('id', $id))
+            ->orderBy('name')->orderBy('id')
+            ->get(['id', 'name', 'employee_codes', 'designation_id', 'reportingid']);
+
+        $rows = [];
+        foreach ($users as $user) {
+            $rows[$user->id] = [
+                (string) $user->employee_codes,
+                (string) $user->name,
+                (string) ($user->getdesignation->designation_name ?? ''),
+                (string) ($user->reportinginfo->name ?? ''),
+            ];
+        }
+
+        $dates = [];
+        $last = Carbon::parse($filters['to_date'])->startOfDay();
+        // one date at a time, so a long range never holds all its live locations in memory
+        for ($day = Carbon::parse($filters['from_date'])->startOfDay(); $day->lte($last); $day->addDay()) {
+            $date = $day->toDateString();
+            $dates[] = $date;
+            [$attendances, $checkins, $locations] = $this->dayRecords($users->pluck('id'), $date);
+
+            foreach ($users as $user) {
+                $route = $this->measure($this->dayPoints($date, $attendances->get($user->id),
+                    $checkins->get($user->id, collect()), $locations->get($user->id, collect()), []));
+                $rows[$user->id][] = $route ? round(end($route)['running'], 2) : 0;
+            }
+        }
+
+        return ['dates' => $dates, 'rows' => array_values($rows)];
+    }
+
+    /** @return array{0: Collection, 1: Collection, 2: Collection} attendance, check-ins and live locations by user id */
+    private function dayRecords(Collection $ids, string $date): array
+    {
+        $attendances = Attendance::whereIn('user_id', $ids)->where('punchin_date', $date)->whereNull('deleted_at')
+            ->orderBy('punchin_time')->get()->groupBy('user_id')->map->first();
+        $checkins = CheckIn::whereIn('user_id', $ids)->where('checkin_date', $date)->whereNull('deleted_at')
+            ->orderBy('checkin_time')->get()->groupBy('user_id');
+        // "time" is when the phone recorded the point; created_at is only the upload time
+        $locations = UserLiveLocation::whereIn('userid', $ids)
+            ->whereBetween('time', [$date . ' 00:00:00', $date . ' 23:59:59'])->whereNull('deleted_at')
+            ->orderBy('time')->orderBy('id')->toBase()
+            ->get(['id', 'userid', 'latitude', 'longitude', 'time'])->groupBy('userid');
+
+        return [$attendances, $checkins, $locations];
     }
 
     /**

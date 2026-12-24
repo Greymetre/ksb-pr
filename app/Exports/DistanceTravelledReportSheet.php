@@ -34,7 +34,8 @@ class DistanceTravelledReportSheet extends DefaultValueBinder implements FromArr
         private array $columns,
         private array $rows,
         private ?string $statusColumn = null,
-        private bool $hasTotal = false
+        private bool $hasTotal = false,
+        private string $freezeAt = 'A2'
     ) {
     }
 
@@ -96,7 +97,7 @@ class DistanceTravelledReportSheet extends DefaultValueBinder implements FromArr
                     'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
                 ]);
                 $sheet->getRowDimension(1)->setRowHeight(48);
-                $sheet->freezePane('A2');
+                $sheet->freezePane($this->freezeAt);
 
                 if ($this->statusColumn) {
                     $index = Coordinate::columnIndexFromString($this->statusColumn) - 1;
