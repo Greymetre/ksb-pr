@@ -11,13 +11,16 @@
     <div class="fk-list-heading-block">
       <div class="fk-list-breadcrumb"><span>REPORTS</span><span>›</span><span>USER</span><span>›</span><span class="fk-current">DISTANCE TRAVELLED</span></div>
       <div class="fk-list-title-row"><h1 class="fk-list-title">Distance Travelled</h1></div>
-      <p class="fk-dt-sub">Kilometres travelled by each user on the selected date.</p>
+      <p class="fk-dt-sub">Kilometres travelled on a day, added point to point over punch-in, live locations, check-ins, check-outs and punch-out, with each user's live-tracking status.</p>
     </div>
   </div>
 
   <div class="fk-report-card fk-dt-card">
     <div class="card-body">
-      <form id="dt-form" onsubmit="return false;">
+      @if($errors->any())
+      <div class="alert alert-danger">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>
+      @endif
+      <form id="dt-form" method="GET" action="{{ route('reports.distance_travelled.download') }}">
         <div class="row">
           <div class="col-md-3">
             <label for="dt_user">User</label>
@@ -44,7 +47,7 @@
             <label for="dt_designation">Designation <span class="fk-dt-req">*</span></label>
             <select name="designation_id" id="dt_designation" class="form-control select2" required>
               <option value="">Select Designation</option>
-              @foreach($designations as $item)<option value="{{ $item->id }}">{{ $item->designation_name }}</option>@endforeach
+              @foreach($designations as $item)<option value="{{ $item->id }}" @selected($item->id === $defaultDesignationId)>{{ $item->designation_name }}</option>@endforeach
             </select>
           </div>
           <div class="col-md-3">
@@ -57,12 +60,11 @@
           </div>
           <div class="col-md-3">
             <label for="dt_date">Date <span class="fk-dt-req">*</span></label>
-            <input type="date" name="date" id="dt_date" class="form-control" value="{{ now()->format('Y-m-d') }}" max="{{ now()->format('Y-m-d') }}" required>
+            <input type="date" name="date" id="dt_date" class="form-control" value="{{ now()->format('Y-m-d') }}" min="{{ $minDate }}" max="{{ now()->format('Y-m-d') }}" required>
           </div>
         </div>
         <div class="fk-dt-foot">
-          {{-- Intentionally does nothing yet: the report download is still to be built --}}
-          <button type="button" id="dt-download" class="btn fk-create-action"><span class="material-icons">download</span><span>Download Report</span></button>
+          <button type="submit" id="dt-download" class="btn fk-create-action"><span class="material-icons">download</span><span>Download Report</span></button>
         </div>
       </form>
     </div>
