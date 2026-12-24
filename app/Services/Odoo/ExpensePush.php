@@ -16,17 +16,18 @@ use Throwable;
 |--------------------------------------------------------------------------
 | PUSH checked expenses to Odoo (hr.expense / upsert_fieldkonnect_expense).
 |--------------------------------------------------------------------------
-| Agreed with Odoo (23 Dec 2026):
-| - Only expenses accounts have Checked (checker_status 3) or Approved (1) go to Odoo,
+| Agreed with Odoo (23-24 Dec 2026):
+| - Only finally approved expenses go: accounts Checked (checker_status 3) or Approved (1),
 |   with the final approved amount. Pending / hold / rejected / deleted ones never go.
-| - Category = expenses_types.odoo_category_code (set in the CRM). Types without a code
-|   are held back until a code is filled in.
+| - Expenses dated from 1 Jan 2027 (ODOO_EXPENSE_PUSH_FROM).
+| - Category: Odoo maps our expense type name (expense_category_name) to its own service
+|   products. expenses_types.odoo_category_code is optional and sent only when filled in.
 | - Employee = users.employee_codes (Odoo registration_number).
 | - Bills go as open links in attachment_urls.
+| - Each expense is sent once. Once Odoo accepted it, later changes are not sent.
 |
 | The expense screens are not touched: odoo:push-expenses (every 5 minutes) picks up
-| what is new or changed since the last push. Odoo upserts on fieldkonnect_expense_id,
-| so a re-send never duplicates. A failed expense is retried after an hour, or as soon
+| checked expenses not yet in Odoo. A failed expense is retried after an hour, or as soon
 | as it changes. See odoo-integration-docs/README.md
 */
 class ExpensePush
@@ -48,8 +49,8 @@ class ExpensePush
     }
 
     /**
-     * @param  int[]|null  $ids  push only these expenses (still only checked / approved ones), ignoring the date and retry rules
-     * @return array{received: int, created: int, updated: int, skipped: int, failed: int, unmapped: int, status_code: int, errors: array, correlation_id: string, payloads?: array}
+     * @param  int[]|null  $ids  push only these expenses (still only checked / approved ones not yet in Odoo), ignoring the date and retry rules
+     * @return array{received: int, created: int, updated: int, skipped: int, failed: int, status_code: int, errors: array, correlation_id: string, payloads?: array}
      */
     public function run(int $limit = 200, ?array $ids = null, ?string $from = null, bool $dryRun = false): array
     {
@@ -59,25 +60,15 @@ class ExpensePush
         $payloads = [];
         $statusCode = 200;
 
-        // A dry run also previews expenses whose type has no Odoo Category Code yet
-        $expenses = $this->candidates($limit, $ids, $from, !$dryRun);
-        $unmapped = $this->unmappedCount($ids, $from);
+        $expenses = $this->candidates($limit, $ids, $from);
 
         foreach ($expenses as $expense) {
             $summary['received']++;
             try {
                 $payload = $this->payload($expense);
-                $hash = sha1(json_encode(collect($payload)->except('updated_at')->all()));
 
                 if ($dryRun) {
                     $payloads[] = $payload;
-                    $summary['skipped']++;
-                    continue;
-                }
-
-                // Changed in FieldKonnect but nothing Odoo receives changed (e.g. Checked -> Approved)
-                if ($expense->odoo_payload_hash === $hash && $expense->odoo_expense_id) {
-                    $this->mark($expense->id, ['odoo_synced_at' => now(), 'odoo_sync_attempted_at' => now(), 'odoo_sync_status' => 'synced', 'odoo_sync_error' => null]);
                     $summary['skipped']++;
                     continue;
                 }
@@ -90,7 +81,7 @@ class ExpensePush
                     'odoo_expense_id' => $odooId,
                     'odoo_sync_status' => 'synced',
                     'odoo_sync_error' => null,
-                    'odoo_payload_hash' => $hash,
+                    'odoo_payload_hash' => sha1(json_encode($payload)),
                     'odoo_synced_at' => now(),
                     'odoo_sync_attempted_at' => now(),
                 ]);
@@ -116,15 +107,11 @@ class ExpensePush
         if ($statusCode === 200 && $summary['failed'] > 0) {
             $statusCode = 207;
         }
-        if ($unmapped > 0) {
-            $errors[] = ['index' => null, 'external_id' => null, 'status' => 'skipped', 'errors' => ['category' => ["{$unmapped} checked expense(s) wait for an Odoo Category Code on their expense type"]]];
-        }
-
         if (!$dryRun && ($summary['received'] > 0 || $statusCode !== 200)) {
-            $this->writeLog($correlationId, $summary + ['skipped' => $summary['skipped'] + $unmapped], $statusCode, $errors);
+            $this->writeLog($correlationId, $summary, $statusCode, $errors);
         }
 
-        $out = $summary + ['unmapped' => $unmapped, 'status_code' => $statusCode, 'errors' => $errors, 'correlation_id' => $correlationId];
+        $out = $summary + ['status_code' => $statusCode, 'errors' => $errors, 'correlation_id' => $correlationId];
 
         return $dryRun ? $out + ['payloads' => $payloads] : $out;
     }
@@ -146,12 +133,16 @@ class ExpensePush
 
         $date = $this->date($expense->date);
         $typeName = trim((string) $expense->type_name);
+        if ($typeName === '') {
+            throw new RuntimeException('Expense has no expense type');
+        }
 
         $payload = [
             'fieldkonnect_expense_id' => 'FK-EXP-' . $expense->id,
             'employee_code' => $employeeCode !== '' ? $employeeCode : null,
             'employee_name' => $expense->employee_name,
-            'expense_category_code' => trim((string) $expense->odoo_category_code),
+            // Odoo maps this name to its own expense product
+            'expense_category_name' => $typeName,
             'name' => trim($typeName . ($date ? ' - ' . $date : '')),
             'date' => $date,
             'quantity' => 1,
@@ -162,25 +153,21 @@ class ExpensePush
             'attachment_urls' => $this->billUrls($expense->id),
             'updated_at' => Carbon::parse($expense->last_modified)->utc()->format('Y-m-d\TH:i:s\Z'),
         ];
-        if ($expense->odoo_expense_id) {
-            $payload = ['external_id' => $expense->odoo_expense_id] + $payload;
+        $code = trim((string) $expense->odoo_category_code);
+        if ($code !== '') {
+            $payload = array_slice($payload, 0, 3, true) + ['expense_category_code' => $code] + array_slice($payload, 3, null, true);
         }
 
         return $payload;
     }
 
-    private function candidates(int $limit, ?array $ids, ?string $from, bool $requireCode = true)
+    private function candidates(int $limit, ?array $ids, ?string $from)
     {
-        $query = $this->baseQuery($ids, $from);
-        if ($requireCode) {
-            $query->whereNotNull('t.odoo_category_code')->where('t.odoo_category_code', '<>', '');
-        }
+        // Sent once: an expense Odoo has accepted never goes again
+        $query = $this->baseQuery($ids, $from)->whereNull('e.odoo_synced_at');
 
         if ($ids === null) {
-            // New, or changed since the last push...
-            $query->where(fn ($q) => $q->whereNull('e.odoo_synced_at')
-                ->orWhereRaw(self::LAST_MODIFIED . ' > e.odoo_synced_at'));
-            // ...and not a recent failure that has not changed since
+            // Not a recent failure that has not changed since
             $query->where(fn ($q) => $q->whereNull('e.odoo_sync_attempted_at')
                 ->orWhereRaw(self::LAST_MODIFIED . ' > e.odoo_sync_attempted_at')
                 ->orWhere('e.odoo_sync_attempted_at', '<=', now()->subMinutes(self::RETRY_AFTER_MINUTES)));
@@ -200,7 +187,7 @@ class ExpensePush
     {
         $labels = [0 => 'Pending', 1 => 'Approved', 2 => 'Rejected', 3 => 'Checked', 4 => 'Checked By Reporting', 5 => 'Hold'];
         $rows = DB::table('expenses as e')->leftJoin('expenses_types as t', 't.id', '=', 'e.expenses_type')
-            ->whereIn('e.id', $ids)->get(['e.id', 'e.checker_status', 't.name', 't.odoo_category_code'])->keyBy('id');
+            ->whereIn('e.id', $ids)->get(['e.id', 'e.checker_status', 'e.odoo_synced_at', 'e.odoo_expense_id', 't.name'])->keyBy('id');
 
         $reasons = [];
         foreach ($ids as $id) {
@@ -209,20 +196,14 @@ class ExpensePush
                 $reasons[$id] = 'not found';
             } elseif (!in_array((int) $row->checker_status, self::PUSH_STATUSES, true)) {
                 $reasons[$id] = 'status is ' . ($labels[(int) $row->checker_status] ?? $row->checker_status) . '; only Checked / Approved expenses go to Odoo';
-            } elseif (trim((string) $row->odoo_category_code) === '') {
-                $reasons[$id] = 'expense type "' . $row->name . '" has no Odoo Category Code';
+            } elseif ($row->odoo_synced_at) {
+                $reasons[$id] = 'already sent to Odoo on ' . $row->odoo_synced_at . ($row->odoo_expense_id ? ' (' . $row->odoo_expense_id . ')' : '') . '; expenses are sent only once';
+            } elseif (trim((string) $row->name) === '') {
+                $reasons[$id] = 'expense has no expense type';
             }
         }
 
         return $reasons;
-    }
-
-    private function unmappedCount(?array $ids, ?string $from): int
-    {
-        return $this->baseQuery($ids, $from)
-            ->where(fn ($q) => $q->whereNull('t.odoo_category_code')->orWhere('t.odoo_category_code', ''))
-            ->whereNull('e.odoo_synced_at')
-            ->count();
     }
 
     private function baseQuery(?array $ids, ?string $from)

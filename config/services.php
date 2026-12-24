@@ -63,8 +63,8 @@ return [
         'timeout' => env('ODOO_TIMEOUT', 60),
         // FieldKonnect -> Odoo expense push (odoo:push-expenses). Off until Odoo is ready.
         'expense_push' => env('ODOO_EXPENSE_PUSH', false),
-        // Only expenses dated on or after this day (YYYY-MM-DD) are pushed. Empty = nothing is pushed by the scheduler.
-        'expense_push_from' => env('ODOO_EXPENSE_PUSH_FROM'),
+        // Only expenses dated on or after this day (YYYY-MM-DD) are pushed; 1 Jan 2027 as agreed with Odoo
+        'expense_push_from' => env('ODOO_EXPENSE_PUSH_FROM', '2027-01-01'),
     ],
 
     'google' => [

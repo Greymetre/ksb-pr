@@ -8,10 +8,10 @@ use Illuminate\Console\Command;
 /*
 | Push checked expenses to Odoo (hr.expense / upsert_fieldkonnect_expense).
 | Scheduled every 5 minutes in app/Console/Kernel.php; does nothing until
-| ODOO_EXPENSE_PUSH=true and ODOO_EXPENSE_PUSH_FROM are set. See odoo-integration-docs/README.md
+| ODOO_EXPENSE_PUSH=true (start date ODOO_EXPENSE_PUSH_FROM, default 2027-01-01). See odoo-integration-docs/README.md
 |
-|   php artisan odoo:push-expenses                  new / changed checked expenses since ODOO_EXPENSE_PUSH_FROM
-|   php artisan odoo:push-expenses --id=470 --id=471 only these expenses (works even while the push is switched off)
+|   php artisan odoo:push-expenses                  checked expenses not yet in Odoo, dated from ODOO_EXPENSE_PUSH_FROM
+|   php artisan odoo:push-expenses --id=470 --id=471 only these expenses, if not in Odoo yet (works even while the push is switched off)
 |   php artisan odoo:push-expenses --id=470 --dry-run   show what would be sent, call nothing
 */
 class OdooPushExpenses extends Command
@@ -51,21 +51,16 @@ class OdooPushExpenses extends Command
 
         if ($dryRun) {
             foreach ($result['payloads'] as $payload) {
-                if ($payload['expense_category_code'] === '') {
-                    $this->warn('Expense ' . $payload['fieldkonnect_expense_id'] . ': no Odoo Category Code on its type yet, it will not be sent until one is filled in.');
-                }
                 $this->line(json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
             }
         }
 
         foreach ($ids ? $push->explain($ids) : [] as $id => $reason) {
-            if (!$dryRun || !str_contains($reason, 'Odoo Category Code')) {
-                $this->warn("Expense {$id} not sent: {$reason}");
-            }
+            $this->warn("Expense {$id} not sent: {$reason}");
         }
 
-        $this->table(['Picked', 'Created', 'Updated', 'Skipped', 'Failed', 'No category code', 'HTTP'], [[
-            $result['received'], $result['created'], $result['updated'], $result['skipped'], $result['failed'], $result['unmapped'], $result['status_code'],
+        $this->table(['Picked', 'Created', 'Updated', 'Skipped', 'Failed', 'HTTP'], [[
+            $result['received'], $result['created'], $result['updated'], $result['skipped'], $result['failed'], $result['status_code'],
         ]]);
         $this->line('Correlation ID: ' . $result['correlation_id']);
 

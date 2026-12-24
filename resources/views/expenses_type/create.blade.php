@@ -118,7 +118,7 @@
                   <label class="col-form-label">Odoo Category Code</label>
                     <div class="form-group has-default bmd-form-group">
                       <input class="form-control {{ $errors->has('odoo_category_code') ? 'is-invalid' : '' }}" type="text" name="odoo_category_code" id="odoo_category_code" value="{{ old('odoo_category_code', '') }}" maxlength="64" placeholder="e.g. MIL">
-                      <small class="form-text text-muted">Code of the Odoo expense category (shared by Odoo). Checked expenses of this type are sent to Odoo only when this is filled.</small>
+                      <small class="form-text text-muted">Optional. Odoo maps expenses by this type's name; fill this only if Odoo asks for a specific category code.</small>
                       @if($errors->has('odoo_category_code'))
                       <div class="invalid-feedback">
                         {{ $errors->first('odoo_category_code') }}
