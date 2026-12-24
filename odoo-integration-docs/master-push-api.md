@@ -1,20 +1,20 @@
-# Odoo → FieldKonnect master push (Products, Customers / Distributors)
+# Odoo → FieldKonnect master push (Products, Customers / Distributors, Employees)
 
 Odoo calls these when a user clicks **Sync to FieldKonnect** on a product or a contact.
 Odoo's spec: "Odoo to FieldKonnect Outbound Master Sync Specification" v1.1 (23 Dec 2026).
-Employee push (`/employees`) is not built yet.
 
 | Master | Endpoint | Saved to |
 |---|---|---|
 | Product | `POST https://duke.fieldkonnect.in/api/v1/fieldkonnect/products` | `odoo_products`; also the FieldKonnect product (Product List) when its category and sub-category are synced |
 | Customer / distributor | `POST .../api/v1/fieldkonnect/parties` | `odoo_customers` (Odoo Sync → Primary Customer Odoo) |
+| Employee | `POST .../api/v1/fieldkonnect/employees` | `odoo_employees`, linked to a FieldKonnect user |
 
 ## Request
 
 - One JSON object per call (the payloads in Odoo's spec, sections 4.2 and 6.3).
 - Headers: `Content-Type: application/json`, `Authorization: Bearer <key>`, `X-Correlation-ID: <uuid>`.
 - The key is the same FieldKonnect API key Odoo already uses for `/api/v1/odoo/*` (`X-API-Key` also works).
-- Required: `external_id` (`product.product:<id>` / `res.partner:<id>`), and `product_name` (products) or `legal_name` / `trade_name` (parties).
+- Required: `external_id` (`product.product:<id>` / `res.partner:<id>` / `hr.employee:<id>`), and `product_name` (products), `legal_name` / `trade_name` (parties) or `name` (employees).
 
 ## How fields are stored
 
@@ -41,6 +41,13 @@ Employee push (`/employees`) is not built yet.
 
 The full Odoo payload is kept in `raw_payload` (`push_payload` key), so every other field (bank, shipping address, credit, PAN, lat/long) is stored too.
 The party is linked to a FieldKonnect customer as in the pull: Odoo code (`customers.sap_code`), else GSTIN, else mobile.
+
+**Employee** (`employee_odoo_id` is the key; same save as `odoo:sync-employees --id=`):
+
+- Every field is stored in `odoo_employees` (code, name, work email/phone, mobile, department, job title, manager id/code/name, company, active).
+- Linked to a FieldKonnect user by `users.odoo_employee_id`, else `employee_code` (`users.odoo_employee_code`, then `users.employee_codes`), else `work_email` (`users.email`). A user already linked to another Odoo employee is never taken.
+- On a match only `users.odoo_employee_id` and `users.odoo_employee_code` are written; the expense push then sends `odoo_employee_code` as `employee_code`. Odoo never creates or otherwise changes a user.
+- Response adds `fieldkonnect_user_id` (null + a `warnings` line when not matched).
 
 - A record whose `updated_at` is not newer than what is stored is not saved again (`status: skipped`, still success).
 - Nothing is ever deleted by a push.

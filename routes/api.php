@@ -118,6 +118,7 @@ Route::prefix('v1/odoo')->withoutMiddleware('throttle:api')->middleware(['thrott
 Route::prefix('v1/fieldkonnect')->withoutMiddleware('throttle:api')->middleware(['throttle:odoo', 'odoo.key'])->group(function () {
     Route::post('products', [OdooMasterReceiveController::class, 'products']);
     Route::post('parties', [OdooMasterReceiveController::class, 'parties']);
+    Route::post('employees', [OdooMasterReceiveController::class, 'employees']);
 });
 Route::get('master-distributors/supervisors', [MasterDistributorApiController::class, 'getSupervisors']);
 Route::get('master-distributors/contact-personss', [MasterDistributorApiController::class, 'contactPersonList']);

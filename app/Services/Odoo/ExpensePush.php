@@ -22,7 +22,7 @@ use Throwable;
 | - Expenses dated from 1 Jan 2027 (ODOO_EXPENSE_PUSH_FROM).
 | - Category: Odoo maps our expense type name (expense_category_name) to its own service
 |   products. expenses_types.odoo_category_code is optional and sent only when filled in.
-| - Employee = users.employee_codes (Odoo registration_number).
+| - Employee = users.odoo_employee_code (set by EmployeeSync), else users.employee_codes.
 | - Bills go as open links in attachment_urls.
 | - Each expense is sent once. Once Odoo accepted it, later changes are not sent.
 |
@@ -126,7 +126,8 @@ class ExpensePush
             throw new RuntimeException('Approved amount must be more than 0');
         }
 
-        $employeeCode = trim((string) $expense->employee_codes);
+        // The code Odoo knows the employee by (set by the employee sync), else FieldKonnect's own
+        $employeeCode = trim((string) ($expense->odoo_employee_code ?: $expense->employee_codes));
         if ($employeeCode === '' && trim((string) $expense->employee_name) === '') {
             throw new RuntimeException('Employee has no employee code in FieldKonnect');
         }
@@ -174,7 +175,7 @@ class ExpensePush
         }
 
         return $query->selectRaw('e.*, t.name as type_name, t.allowance_type_id, t.odoo_category_code, '
-                . 'u.name as employee_name, u.employee_codes, u.payroll, ap.name as action_by, ' . self::LAST_MODIFIED . ' as last_modified')
+                . 'u.name as employee_name, u.employee_codes, u.odoo_employee_code, u.payroll, ap.name as action_by, ' . self::LAST_MODIFIED . ' as last_modified')
             ->orderBy('e.id')
             ->limit($limit)
             ->get();

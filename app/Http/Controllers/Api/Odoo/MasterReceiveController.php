@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Odoo;
 
 use App\Http\Controllers\Controller;
 use App\Services\Odoo\CustomerSync;
+use App\Services\Odoo\EmployeeSync;
 use App\Services\Odoo\ProductSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,7 @@ use Throwable;
 |
 | POST /api/v1/fieldkonnect/products -> odoo_products (+ FieldKonnect products), ProductSync
 | POST /api/v1/fieldkonnect/parties  -> odoo_customers, CustomerSync
+| POST /api/v1/fieldkonnect/employees -> odoo_employees (+ link to a FieldKonnect user), EmployeeSync
 |
 | Saved by the same code as the twice-a-day pull, so a pushed record and a pulled
 | one end up identical. Nothing is ever deleted here.
@@ -42,6 +44,18 @@ class MasterReceiveController extends Controller
     {
         return $this->receive($request, 'customers', 'res.partner', ['external_id', 'legal_name'],
             fn (array $payload, string $correlationId) => $sync->receive($payload, $correlationId));
+    }
+
+    public function employees(Request $request, EmployeeSync $sync): JsonResponse
+    {
+        return $this->receive($request, 'employees', 'hr.employee', ['external_id', 'name'],
+            function (array $payload, string $correlationId) use ($sync) {
+                $result = $sync->receive($payload, $correlationId);
+                if ($result['status'] !== 'failed' && !$result['user_id']) {
+                    $result['warnings'] = ['Saved; no FieldKonnect user matched this employee_code or work_email yet, so it is not linked to a FieldKonnect user.'];
+                }
+                return $result;
+            });
     }
 
     private function receive(Request $request, string $entity, string $model, array $required, callable $save): JsonResponse
@@ -101,6 +115,9 @@ class MasterReceiveController extends Controller
         ];
         if (array_key_exists('customer_id', $result)) {
             $body['fieldkonnect_customer_id'] = $result['customer_id'];
+        }
+        if (array_key_exists('user_id', $result)) {
+            $body['fieldkonnect_user_id'] = $result['user_id'];
         }
         if (!empty($result['warnings'])) {
             $body['warnings'] = $result['warnings'];

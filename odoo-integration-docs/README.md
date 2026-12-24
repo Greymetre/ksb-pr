@@ -19,7 +19,7 @@ Setup, testing and go-live steps for the Odoo push integration. The API spec for
 | Expense push to Odoo | FieldKonnect calls Odoo `hr.expense` / `upsert_fieldkonnect_expense` once for every **Checked** expense dated from 1 Jan 2027 (`odoo:push-expenses`, every 5 minutes) | Built, off until `ODOO_EXPENSE_PUSH=true` |
 | Product push from Odoo | `POST /api/v1/fieldkonnect/products` (spec: [master-push-api.md](master-push-api.md)); Odoo's "Sync to FieldKonnect" button, one product per call → `odoo_products` (+ FieldKonnect product when its category/sub-category is synced), same save as the pull | Built, ready for Odoo testing |
 | Customer / distributor push from Odoo | `POST /api/v1/fieldkonnect/parties` (spec: [master-push-api.md](master-push-api.md)); one party per call, can be pushed again to update → `odoo_customers`, same save as the pull | Built, ready for Odoo testing |
-| Employee push from Odoo | `POST /api/v1/fieldkonnect/employees` | Not started (on hold) |
+| Employee push / pull from Odoo | `POST /api/v1/fieldkonnect/employees` (spec: [master-push-api.md](master-push-api.md)) and `odoo:sync-employees --id=` (ID-based `get_fieldkonnect_employee_list`) → `odoo_employees`, linked to `users` (`odoo_employee_id`, `odoo_employee_code`) by Odoo id, code or work email; never creates or edits users otherwise | Built, ready for testing with 2–3 mapped employees |
 | Parties, leave balance, order dispatch, invoices, outstanding | — | Not started |
 
 ## How it works
