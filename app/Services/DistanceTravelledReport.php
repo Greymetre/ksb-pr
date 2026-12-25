@@ -140,7 +140,7 @@ class DistanceTravelledReport
     }
 
     /**
-     * One row per active user: code, name, designation, reporting manager, then the KM of every date.
+     * One row per active user: code, name, designation, reporting manager, the KM of every date and their total.
      * A day's KM is the same figure build() gives for that date.
      *
      * @return array{dates: array<int, string>, rows: array<int, array>}
@@ -177,6 +177,10 @@ class DistanceTravelledReport
                     $checkins->get($user->id, collect()), $locations->get($user->id, collect()), []));
                 $rows[$user->id][] = $route ? round(end($route)['running'], 2) : 0;
             }
+        }
+
+        foreach ($rows as $id => $row) {
+            $rows[$id][] = round(array_sum(array_slice($row, 4)), 2);
         }
 
         return ['dates' => $dates, 'rows' => array_values($rows)];

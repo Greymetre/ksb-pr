@@ -82,6 +82,7 @@ class DistanceTravelledReportController extends Controller
         foreach ($report['dates'] as $date) {
             $columns[Carbon::parse($date)->format('d-m-Y')] = 12;
         }
+        $columns['Total Distance (KM)'] = 16;
 
         return Excel::download(
             new DistanceTravelledReportSheet('Distance Report (KM)', $columns, $report['rows'], freezeAt: 'E2'),
