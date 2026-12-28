@@ -428,6 +428,9 @@ Route::group(['middleware' => ['auth', 'resource.permission']], function () {
     Route::get('odoo-sync/customers/data', [OdooSyncController::class, 'customersData'])->name('odoo_sync.customers_data');
     Route::post('odoo-sync/customers/sync', [OdooSyncController::class, 'syncCustomers'])->name('odoo_sync.customers_sync');
     Route::get('odoo-sync/customers/export', [OdooSyncController::class, 'customersExport'])->name('odoo_sync.customers_export');
+    Route::get('odoo-sync/employees', [OdooSyncController::class, 'employees'])->name('odoo_sync.employees');
+    Route::get('odoo-sync/employees/data', [OdooSyncController::class, 'employeesData'])->name('odoo_sync.employees_data');
+    Route::post('odoo-sync/employees/sync', [OdooSyncController::class, 'syncEmployees'])->name('odoo_sync.employees_sync');
 
     //End User Routs
     Route::resource('end_user', EndUserController::class);

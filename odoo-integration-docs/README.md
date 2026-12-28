@@ -7,7 +7,7 @@ Setup, testing and go-live steps for the Odoo push integration. The API spec for
 | Module | Endpoint | Status |
 |---|---|---|
 | Party-wise pricing | `POST/GET /api/v1/odoo/party-prices` | Built, ready for Odoo testing |
-| CRM "Odoo Sync" menu | Integrations → Odoo Sync → Sync Overview (`/odoo-sync`), Category / Sub Category / Product / Primary Customer pages (Party Wise Pricing page removed; the push API still stores prices) | Built |
+| CRM "Odoo Sync" menu | Integrations → Odoo Sync → Sync Overview (`/odoo-sync`), Category / Sub Category / Product / Primary Customer / Employee Master pages (Party Wise Pricing page removed; the push API still stores prices) | Built |
 | Category Master Odoo (pull) | Odoo `product.category` / `get_fieldkonnect_category_list` → `odoo_categories` (only Column Coupler, HDPE Pipe, PVC Pipes; key `category_odoo_id`), page `/odoo-sync/categories` | Built, cron twice a day |
 | Sub Category Master Odoo (pull) | Odoo `product.category` / `get_fieldkonnect_subcategory_list` (one call per synced `category_odoo_id`) → `odoo_subcategories`, page `/odoo-sync/subcategories` | Built, cron twice a day |
 | Product Master Odoo (pull) | Odoo `product.product` / `get_fieldkonnect_product_list` (ID-based: `product_odoo_ids` of the products already known, 500 per call; FieldKonnect product only when category and sub-category are synced; nothing deleted; new ids via push or `odoo:sync-products --id=`) → `odoo_products`, page `/odoo-sync/products` | Built, cron twice a day |
@@ -58,7 +58,7 @@ Odoo ──POST──► /api/v1/odoo/party-prices   (same URL for testing and p
 | `routes/api.php` | `v1/odoo` route group |
 | `database/migrations/2026_09_21_110000_add_odoo_sync_permission_and_role.php` | Permission `odoo_sync_access`, role `odoo`, given to `superadmin` and `odoo` |
 | `app/Http/Controllers/OdooSyncController.php` | CRM page + DataTables data (read only) |
-| `resources/views/odoo_sync/` | `index` (Sync Overview), `categories`, `subcategories`, `products`, `customers`, `partials/assets` (shared styles/JS) |
+| `resources/views/odoo_sync/` | `index` (Sync Overview), `categories`, `subcategories`, `products`, `customers`, `employees`, `partials/assets` (shared styles/JS) |
 | `app/Http/Middleware/RestrictOdooRole.php` | Keeps `odoo` role users on the Odoo Sync page only (web group) |
 | `app/Console/Commands/OdooCrmUser.php` | `php artisan odoo:crm-user` to create the Odoo developer's CRM login |
 | `resources/views/layouts/app.blade.php` | Sidebar "Integrations → Odoo Sync" menu (only with `odoo_sync_access`) |

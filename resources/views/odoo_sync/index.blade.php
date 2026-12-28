@@ -60,6 +60,13 @@
             <div class="os-key-meta">Pulled from Odoo twice a day</div>
           </div>
         </a>
+        <a class="os-module" href="{{ route('odoo_sync.employees') }}">
+          <div class="os-key-icon"><span class="material-icons">badge</span></div>
+          <div class="os-key-body">
+            <div class="os-key-name">Employee Master Odoo <span class="os-pill os-pill-success os-pill-sm" style="margin-top:0">Ready</span></div>
+            <div class="os-key-meta">Pushed by Odoo, linked to FieldKonnect users</div>
+          </div>
+        </a>
       </div>
     </div>
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exports\ExcelExport;
 use App\Services\Odoo\CategorySync;
 use App\Services\Odoo\CustomerSync;
+use App\Services\Odoo\EmployeeSync;
 use App\Services\Odoo\OdooPullSync;
 use App\Services\Odoo\ProductSync;
 use App\Services\Odoo\SubcategorySync;
@@ -350,6 +351,68 @@ class OdooSyncController extends Controller
     /**
      * "Sync now" buttons: the same pull the cron runs.
      */
+    /**
+     * Employee Master Odoo: employees Odoo pushed (Sync to FieldKonnect) or we pulled by ID,
+     * and the FieldKonnect user each one is linked to.
+     */
+    public function employees()
+    {
+        abort_if(Gate::denies('odoo_sync_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+
+        $lastRun = DB::table('odoo_sync_logs')->where('entity', EmployeeSync::ENTITY)->orderByDesc('id')
+            ->first(['created_at', 'status_code', 'received_count', 'failed_count', 'method']);
+
+        $counts = [
+            'total' => DB::table('odoo_employees')->count(),
+            'active' => DB::table('odoo_employees')->where('active', true)->count(),
+            'unlinked' => DB::table('odoo_employees')->whereNull('user_id')->count(),
+        ];
+
+        return view('odoo_sync.employees', compact('counts', 'lastRun'));
+    }
+
+    public function employeesData(Request $request)
+    {
+        abort_if(Gate::denies('odoo_sync_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+
+        $query = DB::table('odoo_employees as oe')
+            ->leftJoin('users as u', 'u.id', '=', 'oe.user_id')
+            ->when($request->input('link') === 'linked', fn ($q) => $q->whereNotNull('oe.user_id'))
+            ->when($request->input('link') === 'unlinked', fn ($q) => $q->whereNull('oe.user_id'))
+            ->select('oe.id', 'oe.employee_odoo_id', 'oe.employee_code', 'oe.name', 'oe.work_email', 'oe.mobile_phone', 'oe.work_phone',
+                'oe.department', 'oe.job_title', 'oe.manager_name', 'oe.manager_code', 'oe.active', 'oe.user_id', 'oe.link_method',
+                'oe.odoo_updated_at', 'oe.updated_at', 'u.name as fk_user_name', 'u.employee_codes as fk_employee_code');
+
+        $methods = ['odoo_id' => 'by Odoo ID', 'employee_code' => 'by employee code', 'email' => 'by work email'];
+
+        return datatables()->query($query)
+            ->editColumn('employee_odoo_id', fn ($row) => '<span class="os-mono os-copy os-strong" title="Click to copy" data-copy="' . e($row->employee_odoo_id) . '">' . e($row->employee_odoo_id) . '</span>')
+            ->editColumn('employee_code', fn ($row) => '<span class="os-mono">' . e($row->employee_code ?: '—') . '</span>')
+            ->editColumn('name', fn ($row) => '<div class="os-strong">' . e($row->name) . '</div>'
+                . ($row->work_email ? '<div class="os-sub">' . e($row->work_email) . '</div>' : ''))
+            ->addColumn('phone', fn ($row) => e($row->mobile_phone ?: ($row->work_phone ?: '—')))
+            ->editColumn('department', fn ($row) => '<div class="os-strong">' . e($row->department ?: '—') . '</div>'
+                . ($row->job_title ? '<div class="os-sub">' . e($row->job_title) . '</div>' : ''))
+            ->editColumn('manager_name', fn ($row) => $row->manager_name
+                ? '<div class="os-strong">' . e($row->manager_name) . '</div>' . ($row->manager_code ? '<div class="os-sub">Code ' . e($row->manager_code) . '</div>' : '')
+                : '—')
+            ->addColumn('linked', fn ($row) => $row->user_id
+                ? '<div class="os-strong">' . e($row->fk_user_name) . ' <span class="os-tag">#' . (int) $row->user_id . '</span></div>'
+                    . '<div class="os-sub">' . e(trim(($row->fk_employee_code ? 'FK code ' . $row->fk_employee_code . ' · ' : '') . ($methods[$row->link_method] ?? ''), ' ·')) . '</div>'
+                : '<span class="os-pill os-pill-warning os-pill-sm">Not linked</span>')
+            ->addColumn('status', fn ($row) => $row->active ? '<span class="os-pill os-pill-success">Active</span>' : '<span class="os-pill os-pill-neutral">Inactive</span>')
+            ->editColumn('odoo_updated_at', fn ($row) => $this->dateTimeCell($row->odoo_updated_at))
+            ->editColumn('updated_at', fn ($row) => $this->dateTimeCell($row->updated_at))
+            ->rawColumns(['employee_odoo_id', 'employee_code', 'name', 'department', 'manager_name', 'linked', 'status', 'odoo_updated_at', 'updated_at'])
+            ->make(true);
+    }
+
+    /** Refreshes every employee already known (ID-based pull) */
+    public function syncEmployees(EmployeeSync $sync)
+    {
+        return $this->runPullSync($sync);
+    }
+
     private function runPullSync(OdooPullSync $sync)
     {
         abort_if(Gate::denies('odoo_sync_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');

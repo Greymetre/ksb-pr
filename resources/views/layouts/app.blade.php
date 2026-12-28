@@ -3030,6 +3030,13 @@
                                     <div class="d-none mobile_hide">Primary Customer Odoo</div>
                                 </a>
                             </li>
+                            <li class="nav-link-btn {{ request()->routeIs('odoo_sync.employees') ? 'active' : '' }}">
+                                <a class="hoveradd2" href="{{ route('odoo_sync.employees') }}">
+                                    <i class="material-icons icon">badge</i>
+                                    <span>Employee Master Odoo</span>
+                                    <div class="d-none mobile_hide">Employee Master Odoo</div>
+                                </a>
+                            </li>
                         </ul>
                     </div>
                 </li>
