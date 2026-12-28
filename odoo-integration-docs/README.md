@@ -23,6 +23,7 @@ Setup, testing and go-live steps for the Odoo push integration. The API spec for
 | Order Dispatch Odoo (pull) | Odoo `sale.order` / `get_fieldkonnect_order_dispatches` (`only_fieldkonnect_orders`, delta by `updated_since`) → `odoo_order_dispatches` (one row per sale order, dispatches + lines as JSON), linked to `orders` by `fieldkonnect_order_no` = `orders.orderno`; `odoo:sync-dispatches [--full]`, page `/odoo-sync/dispatches` | Built, cron twice a day (06:40, 18:40); needs Odoo to store our order no in `client_order_ref` |
 | Customer Outstanding Odoo (pull) | Odoo `account.move` / `get_fieldkonnect_customer_outstandings` (full snapshot; settled items removed) → `odoo_customer_outstandings`, linked to `customers` through `odoo_customers` / `sap_code`; `odoo:sync-outstandings`, page `/odoo-sync/outstandings` | Built, cron twice a day (06:45, 18:45) |
 | Leave Balance Odoo (pull) | Odoo `hr.employee` / `get_fieldkonnect_leave_balances` (full snapshot) → `odoo_leave_balances`, linked to `users` by `odoo_employee_id`; shown only, FieldKonnect leave balances unchanged; `odoo:sync-leave-balances`, page `/odoo-sync/leave-balances` | Built, cron twice a day (06:50, 18:50) |
+| Sale order push to Odoo | FieldKonnect calls Odoo `sale.order` / `upsert_fieldkonnect_sale_order` for every **approved primary** order dated from 1 Jan 2027 (`odoo:push-orders`, every 5 minutes); new Approve button on the order screen | Built, off until `ODOO_ORDER_PUSH=true` |
 | Invoices | — | Not started |
 
 ## How it works
@@ -177,6 +178,26 @@ Go-live:
 1. Deploy, then `php artisan migrate` (adds `expenses_types.odoo_category_code` and `expenses.odoo_*`).
 2. Test one expense: `php artisan odoo:push-expenses --id=<id> --dry-run` (prints the payload), then without `--dry-run` (sends it, works while the push is off).
 3. In `.env`: `ODOO_EXPENSE_PUSH=true` (and `ODOO_EXPENSE_PUSH_FROM` only if the start date changes). Then `php artisan config:clear` if config is cached.
+
+## Sale order push to Odoo (FieldKonnect calls Odoo)
+
+Agreed with Odoo on 28 Dec 2026 (their spec: `FIELDKONNECT_TO_ODOO_SALE_ORDER_API_SPEC.pdf`). Replaces Odoo reading `GET /orders`.
+
+- `app/Services/Odoo/OrderPush.php`, command `odoo:push-orders`, scheduled every 5 minutes. Same `/json-call` credentials as the master pull.
+- **Approve step (new):** Duke orders had no approval, so the order screen (Orders > view) has an **Approve** button for primary orders, permission `order_approve` (given to superadmin by the migration; give it to more roles in Roles). It sets `orders.approved_at` / `approved_by`. The same screen then shows the Odoo quotation number or the push error.
+- **What goes:** approved, not cancelled (`status_id` 4), primary orders: seller = buyer and the buyer's customer type is `distributor` or `dealer` (`customer_types.type_name`). Retailer (secondary) orders never go. Dated on or after `ODOO_ORDER_PUSH_FROM` (default `2027-01-01`).
+- **Party:** `partner_id` = `odoo_customers.customer_odoo_id` of the buyer, else the numeric "Odoo Code" (`customers.sap_code`). `partner_vat` (GSTIN) and `partner_mobile` (10 digits) go along as Odoo's fallbacks.
+- **Lines:** `product_id` = `products.odoo_product_id`, `product_code` as fallback, `product_uom_qty`, `price_unit` = our rate, `discount` = `order_details.discount` (%). `fieldkonnect_order_line_id` = `order_details.id`.
+- **Header:** `client_order_ref` = `orders.orderno`, `fieldkonnect_order_id` = `orders.id`, `date_order` = created time (UTC), `sales_person_code` = `users.odoo_employee_code` else `employee_codes` of the executive, `note` = order no, remark, booked by, approved by.
+- **Changes:** an approved order that changes (row or lines) is pushed again and Odoo updates its draft quotation. Unchanged payloads are not resent. Odoo answers `ORDER_LOCKED` once the quotation is confirmed there: the order is marked `odoo_sync_status = locked` and never sent again. Cancellations after the push are handled by phone (Odoo's decision).
+- **Failures:** saved on the order (`odoo_sync_status = failed`, `odoo_sync_error`), retried after 60 minutes or at once when the order changes. Odoo unreachable or `INTEGRATION_DISABLED` stops the run (HTTP 502 in the log).
+- **Logs:** Sync Overview, module "Sale Order Push to Odoo" (`entity = order_push`, method `PUSH`).
+
+Go-live:
+
+1. Deploy, then `php artisan migrate` (adds `orders.approved_*`, `orders.odoo_*` and permission `order_approve`).
+2. Test one order: approve it on the order screen, then `php artisan odoo:push-orders --id=<id> --dry-run`, then without `--dry-run` (works while the push is off, ignores the date).
+3. In `.env`: `ODOO_ORDER_PUSH=true`, then `php artisan config:clear`.
 
 ## Setup on the server (one time)
 

@@ -45,23 +45,42 @@ class OdooRpcClient
                 ],
             ]);
 
-        if ($response->failed()) {
-            throw new RuntimeException("Odoo {$model}.{$method} returned HTTP {$response->status()}");
-        }
-
         $body = $response->json();
+        $result = is_array($body) ? ($body['result'] ?? null) : null;
+
+        if ($response->failed()) {
+            // Odoo may answer a business error (409 ORDER_LOCKED...) with an HTTP error status and a result body
+            $code = is_array($result) ? self::errorCode($result) : null;
+            $message = "Odoo {$model}.{$method} returned HTTP {$response->status()}"
+                . ($code ? ": {$code}" . (self::errorMessage($result) ? ' - ' . self::errorMessage($result) : '') : '');
+            throw new OdooRpcException($message, $code, $response->status());
+        }
 
         if (isset($body['error'])) {
             $message = $body['error']['data']['message'] ?? $body['error']['message'] ?? 'Unknown error';
-            throw new RuntimeException("Odoo {$model}.{$method} error: {$message}");
+            throw new OdooRpcException("Odoo {$model}.{$method} error: {$message}", null, $response->status());
         }
 
-        $result = $body['result'] ?? null;
-
         if (!is_array($result) || empty($result['success'])) {
-            throw new RuntimeException("Odoo {$model}.{$method} failed: " . ($result['message'] ?? 'empty response'));
+            $code = is_array($result) ? self::errorCode($result) : null;
+            $message = (is_array($result) ? self::errorMessage($result) : null) ?? 'empty response';
+            throw new OdooRpcException("Odoo {$model}.{$method} failed: " . ($code ? "{$code} - " : '') . $message, $code, $response->status());
         }
 
         return $result;
+    }
+
+    private static function errorCode(array $result): ?string
+    {
+        $code = $result['error']['code'] ?? $result['error_code'] ?? $result['code'] ?? (is_string($result['error'] ?? null) ? $result['error'] : null);
+
+        return is_string($code) && $code !== '' ? $code : null;
+    }
+
+    private static function errorMessage(array $result): ?string
+    {
+        $message = $result['error']['message'] ?? $result['message'] ?? null;
+
+        return is_string($message) && $message !== '' ? $message : null;
     }
 }

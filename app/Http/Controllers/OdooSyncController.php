@@ -38,6 +38,7 @@ class OdooSyncController extends Controller
         'customer_outstandings' => 'Customer Outstanding Odoo',
         'leave_balances' => 'Leave Balance Odoo',
         'expense_push' => 'Expense Push to Odoo',
+        'order_push' => 'Sale Order Push to Odoo',
     ];
 
     /**

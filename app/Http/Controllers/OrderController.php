@@ -33,6 +33,7 @@
     use App\Models\Division;
     use App\Models\Sales;
     use App\Services\OrderPartyResolver;
+    use App\Services\Odoo\OrderPush;
     use App\Models\SalesDetails;
     use App\Models\Subcategory;
     use App\Models\Designation;
@@ -295,8 +296,35 @@ return view('orders.create', compact(
                 'createdbyname',
             ]))->findOrFail($id);
             $orderdetails = OrderDetails::with('products')->where('order_id', '=', $id)->get();
+            // Approve step for the Odoo sale order push (only approved primary orders go to Odoo)
+            $canApprove = OrderPush::isPrimary($orders, optional($orders->buyers->customertypes ?? null)->type_name);
+            $approvedBy = $orders->approved_by ? User::where('id', $orders->approved_by)->value('name') : null;
 
-            return view('orders.show', compact('orderdetails', 'orders'));
+            return view('orders.show', compact('orderdetails', 'orders', 'canApprove', 'approvedBy'));
+        }
+
+        /**
+         * Approve a primary order: from here odoo:push-orders sends it to Odoo as a draft quotation.
+         */
+        public function approve($orderid)
+        {
+            abort_if(Gate::denies('order_approve'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+            $order = $this->findAccessibleOrderOrFail(decrypt($orderid));
+            $order->loadMissing('buyers.customertypes');
+
+            if (!OrderPush::isPrimary($order, optional($order->buyers->customertypes ?? null)->type_name)) {
+                return response()->json(['status' => 'error', 'message' => 'Only primary Distributor / Dealer orders need approval.']);
+            }
+            if ((int) $order->status_id === 4) {
+                return response()->json(['status' => 'error', 'message' => 'This order is cancelled.']);
+            }
+            if ($order->approved_at) {
+                return response()->json(['status' => 'error', 'message' => 'This order is already approved.']);
+            }
+
+            DB::table('orders')->where('id', $order->id)->update(['approved_at' => now(), 'approved_by' => auth()->id(), 'updated_at' => now()]);
+
+            return response()->json(['status' => 'success', 'message' => 'Order approved. It will be sent to Odoo within a few minutes.']);
         }
 
         /**

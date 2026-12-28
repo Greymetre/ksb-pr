@@ -19,6 +19,12 @@
       line-height: 30px !important;
       text-transform: none !important;
     }
+    .order-odoo-status {
+      margin-right: auto;
+      align-self: center;
+      font-size: 12px;
+      color: #555;
+    }
   </style>
   <div class="content-header">
     <div class="container-fluid">
@@ -215,6 +221,24 @@
               <!-- this row will not appear when printing -->
               <div class="row no-print">
                 <div class="col-12 order-show-actions">
+                  @if($canApprove)
+                    @if($orders->approved_at)
+                    <span class="order-odoo-status">
+                      Approved{{ $approvedBy ? ' by ' . $approvedBy : '' }} on {{ \Carbon\Carbon::parse($orders->approved_at)->format('d-m-Y h:i A') }}
+                      @if($orders->odoo_sync_status === 'synced')
+                        &middot; Odoo: {{ $orders->odoo_order_name ?: $orders->odoo_sale_order_id }}{{ $orders->odoo_state ? ' (' . $orders->odoo_state . ')' : '' }}
+                      @elseif($orders->odoo_sync_status === 'locked')
+                        &middot; Odoo: {{ $orders->odoo_order_name ?: 'confirmed' }} (confirmed in Odoo, changes by hand)
+                      @elseif($orders->odoo_sync_status === 'failed')
+                        &middot; <span class="text-danger" title="{{ $orders->odoo_sync_error }}">Odoo: not sent ({{ \Illuminate\Support\Str::limit($orders->odoo_sync_error, 80) }})</span>
+                      @else
+                        &middot; Odoo: waiting to send
+                      @endif
+                    </span>
+                    @elseif($orders['status_id'] != 4 && auth()->user()->can('order_approve'))
+                    <button type="button" data-orderid="{!! encrypt($orders->id) !!}" id="approveButton" class="btn btn-success float-right">Approve</button>
+                    @endif
+                  @endif
                   @if($orders['status_id'] != 1 && $orders['status_id'] != 4)
                   <a href="{!! url('order-dispatched/'.encrypt($orders->id)) !!}" class="btn btn-success float-right">Fully Dispatched</a>
                   @endif
@@ -290,6 +314,40 @@
         }
       });
 
+    })
+    $("#approveButton").on("click", function() {
+      Swal.fire({
+        title: "Approve this order?",
+        text: "It will be sent to Odoo as a quotation.",
+        icon: "question",
+        showCancelButton: true,
+        confirmButtonText: 'Yes, Approve',
+        cancelButtonText: 'No',
+      }).then((result) => {
+        if (result.value) {
+          var token = $("meta[name='csrf-token']").attr("content");
+          var base_url = $('.baseurl').data('baseurl');
+          var orderId = $(this).data("orderid");
+          $.ajax({
+            url: base_url + '/order-approve/' + orderId,
+            dataType: "json",
+            type: "POST",
+            data: {
+              _token: token
+            },
+            success: function(res) {
+              Swal.fire({
+                title: res.status,
+                text: res.message,
+              }).then(function() {
+                if (res.status == 'success') {
+                  window.location.reload();
+                }
+              });
+            }
+          });
+        }
+      });
     })
     $("#penddingButton").on("click", function() {
       Swal.fire({

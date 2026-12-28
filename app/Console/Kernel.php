@@ -86,6 +86,11 @@ class Kernel extends ConsoleKernel
             ->timezone('Asia/Kolkata')
             ->everyFiveMinutes()
             ->withoutOverlapping();
+        // Sale orders to Odoo: push approved primary orders every 5 minutes (off until ODOO_ORDER_PUSH=true)
+        $schedule->command('odoo:push-orders')
+            ->timezone('Asia/Kolkata')
+            ->everyFiveMinutes()
+            ->withoutOverlapping();
         // Attendance for Odoo: freeze the previous full month on the 1st at 01:00 IST (GET /api/v1/odoo/attendance)
         $schedule->command('odoo:export-attendance')
             ->timezone('Asia/Kolkata')

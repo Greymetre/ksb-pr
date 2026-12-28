@@ -65,6 +65,10 @@ return [
         'expense_push' => env('ODOO_EXPENSE_PUSH', false),
         // Only expenses dated on or after this day (YYYY-MM-DD) are pushed; 1 Jan 2027 as agreed with Odoo
         'expense_push_from' => env('ODOO_EXPENSE_PUSH_FROM', '2027-01-01'),
+        // FieldKonnect -> Odoo sale order push (odoo:push-orders): approved primary orders only. Off until switched on.
+        'order_push' => env('ODOO_ORDER_PUSH', false),
+        // Only orders dated on or after this day (YYYY-MM-DD) are pushed; 1 Jan 2027 as agreed with Odoo
+        'order_push_from' => env('ODOO_ORDER_PUSH_FROM', '2027-01-01'),
     ],
 
     'google' => [
