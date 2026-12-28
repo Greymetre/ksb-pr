@@ -431,6 +431,15 @@ Route::group(['middleware' => ['auth', 'resource.permission']], function () {
     Route::get('odoo-sync/employees', [OdooSyncController::class, 'employees'])->name('odoo_sync.employees');
     Route::get('odoo-sync/employees/data', [OdooSyncController::class, 'employeesData'])->name('odoo_sync.employees_data');
     Route::post('odoo-sync/employees/sync', [OdooSyncController::class, 'syncEmployees'])->name('odoo_sync.employees_sync');
+    Route::get('odoo-sync/dispatches', [OdooSyncController::class, 'dispatches'])->name('odoo_sync.dispatches');
+    Route::get('odoo-sync/dispatches/data', [OdooSyncController::class, 'dispatchesData'])->name('odoo_sync.dispatches_data');
+    Route::post('odoo-sync/dispatches/sync', [OdooSyncController::class, 'syncDispatches'])->name('odoo_sync.dispatches_sync');
+    Route::get('odoo-sync/outstandings', [OdooSyncController::class, 'outstandings'])->name('odoo_sync.outstandings');
+    Route::get('odoo-sync/outstandings/data', [OdooSyncController::class, 'outstandingsData'])->name('odoo_sync.outstandings_data');
+    Route::post('odoo-sync/outstandings/sync', [OdooSyncController::class, 'syncOutstandings'])->name('odoo_sync.outstandings_sync');
+    Route::get('odoo-sync/leave-balances', [OdooSyncController::class, 'leaveBalances'])->name('odoo_sync.leave_balances');
+    Route::get('odoo-sync/leave-balances/data', [OdooSyncController::class, 'leaveBalancesData'])->name('odoo_sync.leave_balances_data');
+    Route::post('odoo-sync/leave-balances/sync', [OdooSyncController::class, 'syncLeaveBalances'])->name('odoo_sync.leave_balances_sync');
 
     //End User Routs
     Route::resource('end_user', EndUserController::class);

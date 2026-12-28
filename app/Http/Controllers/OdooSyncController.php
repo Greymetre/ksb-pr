@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Exports\ExcelExport;
 use App\Services\Odoo\CategorySync;
+use App\Services\Odoo\CustomerOutstandingSync;
 use App\Services\Odoo\CustomerSync;
 use App\Services\Odoo\EmployeeSync;
+use App\Services\Odoo\LeaveBalanceSync;
 use App\Services\Odoo\OdooPullSync;
+use App\Services\Odoo\OrderDispatchSync;
 use App\Services\Odoo\ProductSync;
 use App\Services\Odoo\SubcategorySync;
 use Carbon\Carbon;
@@ -31,6 +34,9 @@ class OdooSyncController extends Controller
         'products' => 'Product Master Odoo',
         'customers' => 'Primary Customer Odoo',
         'employees' => 'Employee Master Odoo',
+        'order_dispatches' => 'Order Dispatch Odoo',
+        'customer_outstandings' => 'Customer Outstanding Odoo',
+        'leave_balances' => 'Leave Balance Odoo',
         'expense_push' => 'Expense Push to Odoo',
     ];
 
@@ -409,6 +415,180 @@ class OdooSyncController extends Controller
 
     /** Refreshes every employee already known (ID-based pull) */
     public function syncEmployees(EmployeeSync $sync)
+    {
+        return $this->runPullSync($sync);
+    }
+
+    private function lastRun(string $entity)
+    {
+        return DB::table('odoo_sync_logs')->where('entity', $entity)->orderByDesc('id')
+            ->first(['created_at', 'status_code', 'received_count', 'failed_count']);
+    }
+
+    /**
+     * Order Dispatch Odoo: status and dispatches of FieldKonnect orders in Odoo.
+     */
+    public function dispatches()
+    {
+        abort_if(Gate::denies('odoo_sync_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+
+        $lastRun = $this->lastRun(OrderDispatchSync::ENTITY);
+        $counts = [
+            'total' => DB::table('odoo_order_dispatches')->count(),
+            'dispatched' => DB::table('odoo_order_dispatches')->where('fully_dispatched', true)->count(),
+            'unlinked' => DB::table('odoo_order_dispatches')->whereNull('order_id')->count(),
+        ];
+
+        return view('odoo_sync.dispatches', compact('counts', 'lastRun'));
+    }
+
+    public function dispatchesData(Request $request)
+    {
+        abort_if(Gate::denies('odoo_sync_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+
+        $query = DB::table('odoo_order_dispatches as od')
+            ->leftJoin('orders as o', 'o.id', '=', 'od.order_id')
+            ->when($request->input('link') === 'linked', fn ($q) => $q->whereNotNull('od.order_id'))
+            ->when($request->input('link') === 'unlinked', fn ($q) => $q->whereNull('od.order_id'))
+            ->select('od.id', 'od.sale_order_odoo_id', 'od.odoo_order_no', 'od.fieldkonnect_order_no', 'od.order_status_code', 'od.order_status_name',
+                'od.status_reason', 'od.total_order_qty', 'od.total_dispatched_qty', 'od.pending_qty', 'od.dispatch_count', 'od.last_dispatch_no',
+                'od.last_dispatch_date', 'od.last_invoice_no', 'od.order_id', 'od.odoo_updated_at', 'od.updated_at', 'o.orderno as fk_orderno');
+
+        return datatables()->query($query)
+            ->editColumn('odoo_order_no', fn ($row) => '<div class="os-strong">' . e($row->odoo_order_no ?: '—') . '</div><div class="os-sub os-mono">ID ' . e($row->sale_order_odoo_id) . '</div>')
+            ->addColumn('linked', fn ($row) => '<div class="os-strong os-mono">' . e($row->fieldkonnect_order_no ?: '—') . '</div>'
+                . ($row->order_id ? '<div class="os-sub">Order <span class="os-tag">#' . (int) $row->order_id . '</span></div>' : '<span class="os-pill os-pill-warning os-pill-sm">Not linked</span>'))
+            ->addColumn('status', function ($row) {
+                $tone = match ($row->order_status_code) {
+                    'fully_dispatched', 'invoiced' => 'success',
+                    'cancelled' => 'danger',
+                    'on_hold' => 'warning',
+                    default => 'neutral',
+                };
+                return '<span class="os-pill os-pill-' . $tone . '">' . e($row->order_status_name ?: ($row->order_status_code ?: '—')) . '</span>'
+                    . ($row->status_reason ? '<div class="os-sub">' . e(\Illuminate\Support\Str::limit($row->status_reason, 60)) . '</div>' : '');
+            })
+            ->addColumn('qty', fn ($row) => '<div class="os-strong">' . (float) $row->total_dispatched_qty . ' / ' . (float) $row->total_order_qty . '</div><div class="os-sub">Pending ' . (float) $row->pending_qty . '</div>')
+            ->addColumn('last_dispatch', fn ($row) => $row->dispatch_count
+                ? '<div class="os-strong">' . e($row->last_dispatch_no) . '</div><div class="os-sub">' . e($row->last_dispatch_date ? \Carbon\Carbon::parse($row->last_dispatch_date)->format('d M Y') : '') . ' · ' . (int) $row->dispatch_count . ' dispatch(es)' . ($row->last_invoice_no ? ' · ' . e($row->last_invoice_no) : '') . '</div>'
+                : '—')
+            ->editColumn('odoo_updated_at', fn ($row) => $this->dateTimeCell($row->odoo_updated_at))
+            ->editColumn('updated_at', fn ($row) => $this->dateTimeCell($row->updated_at))
+            ->rawColumns(['odoo_order_no', 'linked', 'status', 'qty', 'last_dispatch', 'odoo_updated_at', 'updated_at'])
+            ->make(true);
+    }
+
+    public function syncDispatches(OrderDispatchSync $sync)
+    {
+        return $this->runPullSync($sync);
+    }
+
+    /**
+     * Customer Outstanding Odoo: open invoices / credit notes, refreshed as a full snapshot.
+     */
+    public function outstandings()
+    {
+        abort_if(Gate::denies('odoo_sync_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+
+        $lastRun = $this->lastRun(CustomerOutstandingSync::ENTITY);
+        $counts = [
+            'outstanding' => (float) DB::table('odoo_customer_outstandings')->sum('outstanding_amount'),
+            'overdue' => (float) DB::table('odoo_customer_outstandings')->sum('overdue_amount'),
+            'items' => DB::table('odoo_customer_outstandings')->count(),
+            'parties' => DB::table('odoo_customer_outstandings')->distinct()->count('party_odoo_id'),
+            'unlinked' => DB::table('odoo_customer_outstandings')->whereNull('customer_id')->distinct()->count('party_odoo_id'),
+        ];
+
+        return view('odoo_sync.outstandings', compact('counts', 'lastRun'));
+    }
+
+    public function outstandingsData(Request $request)
+    {
+        abort_if(Gate::denies('odoo_sync_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+
+        $query = DB::table('odoo_customer_outstandings as oo')
+            ->leftJoin('customers as c', 'c.id', '=', 'oo.customer_id')
+            ->when($request->input('link') === 'linked', fn ($q) => $q->whereNotNull('oo.customer_id'))
+            ->when($request->input('link') === 'unlinked', fn ($q) => $q->whereNull('oo.customer_id'))
+            ->when($request->input('bucket'), fn ($q, $b) => $q->where('oo.ageing_bucket', $b))
+            ->select('oo.id', 'oo.party_odoo_id', 'oo.party_name', 'oo.invoice_no', 'oo.invoice_type', 'oo.invoice_date', 'oo.due_date',
+                'oo.original_amount', 'oo.paid_amount', 'oo.outstanding_amount', 'oo.overdue_amount', 'oo.days_overdue', 'oo.ageing_bucket',
+                'oo.credit_limit', 'oo.available_credit', 'oo.customer_id', 'oo.updated_at', 'c.name as fk_customer_name');
+
+        $buckets = ['CURRENT' => 'Current', '1_30' => '1–30 days', '31_60' => '31–60 days', '61_90' => '61–90 days', '91_180' => '91–180 days', '180_PLUS' => '180+ days'];
+
+        return datatables()->query($query)
+            ->editColumn('party_name', fn ($row) => '<div class="os-strong">' . e(\Illuminate\Support\Str::limit($row->party_name, 40)) . '</div>'
+                . ($row->customer_id ? '<div class="os-sub">' . e(\Illuminate\Support\Str::limit($row->fk_customer_name, 35)) . ' <span class="os-tag">#' . (int) $row->customer_id . '</span></div>' : '<span class="os-pill os-pill-warning os-pill-sm">Not linked</span>'))
+            ->editColumn('invoice_no', fn ($row) => '<div class="os-strong os-mono">' . e($row->invoice_no) . '</div><div class="os-sub">'
+                . ($row->invoice_type === 'credit_note' ? 'Credit note · ' : '') . e($row->invoice_date ? \Carbon\Carbon::parse($row->invoice_date)->format('d M Y') : '') . '</div>')
+            ->editColumn('due_date', fn ($row) => '<div class="os-strong">' . e($row->due_date ? \Carbon\Carbon::parse($row->due_date)->format('d M Y') : '—') . '</div>'
+                . ((int) $row->days_overdue > 0 ? '<div class="os-sub">' . (int) $row->days_overdue . ' days overdue</div>' : ''))
+            ->editColumn('original_amount', fn ($row) => $this->money($row->original_amount))
+            ->editColumn('paid_amount', fn ($row) => $this->money($row->paid_amount))
+            ->editColumn('outstanding_amount', fn ($row) => '<span class="os-strong">' . $this->money($row->outstanding_amount) . '</span>')
+            ->editColumn('overdue_amount', fn ($row) => (float) $row->overdue_amount != 0 ? '<span class="os-strong" style="color:#c0392b">' . $this->money($row->overdue_amount) . '</span>' : '0.00')
+            ->editColumn('ageing_bucket', fn ($row) => e($buckets[$row->ageing_bucket] ?? ($row->ageing_bucket ?: '—')))
+            ->addColumn('credit', fn ($row) => $row->credit_limit !== null ? '<div class="os-strong">' . $this->money($row->available_credit) . '</div><div class="os-sub">of ' . $this->money($row->credit_limit) . '</div>' : '—')
+            ->editColumn('updated_at', fn ($row) => $this->dateTimeCell($row->updated_at))
+            ->rawColumns(['party_name', 'invoice_no', 'due_date', 'outstanding_amount', 'overdue_amount', 'credit', 'updated_at'])
+            ->make(true);
+    }
+
+    public function syncOutstandings(CustomerOutstandingSync $sync)
+    {
+        return $this->runPullSync($sync);
+    }
+
+    /**
+     * Leave Balance Odoo: Odoo's leave balances per employee and leave type (shown only;
+     * FieldKonnect's own balances are not changed).
+     */
+    public function leaveBalances()
+    {
+        abort_if(Gate::denies('odoo_sync_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+
+        $lastRun = $this->lastRun(LeaveBalanceSync::ENTITY);
+        $counts = [
+            'rows' => DB::table('odoo_leave_balances')->count(),
+            'employees' => DB::table('odoo_leave_balances')->distinct()->count('employee_odoo_id'),
+            'linked' => DB::table('odoo_leave_balances')->whereNotNull('user_id')->distinct()->count('employee_odoo_id'),
+        ];
+
+        return view('odoo_sync.leave_balances', compact('counts', 'lastRun'));
+    }
+
+    public function leaveBalancesData(Request $request)
+    {
+        abort_if(Gate::denies('odoo_sync_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+
+        $query = DB::table('odoo_leave_balances as lb')
+            ->leftJoin('users as u', 'u.id', '=', 'lb.user_id')
+            ->leftJoin('odoo_employees as oe', 'oe.employee_odoo_id', '=', 'lb.employee_odoo_id')
+            // Linked FieldKonnect users first: those are the ones that matter here
+            ->when($request->input('link', 'linked') === 'linked', fn ($q) => $q->whereNotNull('lb.user_id'))
+            ->when($request->input('link') === 'unlinked', fn ($q) => $q->whereNull('lb.user_id'))
+            ->select('lb.id', 'lb.employee_odoo_id', 'lb.employee_code', 'lb.leave_type_code', 'lb.leave_type_name', 'lb.period_start', 'lb.period_end',
+                'lb.opening_balance', 'lb.accrued', 'lb.availed', 'lb.pending', 'lb.adjusted', 'lb.available_balance', 'lb.user_id', 'lb.updated_at',
+                'u.name as fk_user_name', 'oe.name as odoo_name');
+
+        return datatables()->query($query)
+            ->addColumn('employee', fn ($row) => '<div class="os-strong">' . e($row->fk_user_name ?: ($row->odoo_name ?: '—')) . ($row->user_id ? ' <span class="os-tag">#' . (int) $row->user_id . '</span>' : '') . '</div>'
+                . '<div class="os-sub os-mono">Odoo ' . e($row->employee_odoo_id) . ($row->employee_code ? ' · code ' . e($row->employee_code) : '') . '</div>')
+            ->editColumn('leave_type_name', fn ($row) => '<div class="os-strong">' . e($row->leave_type_name ?: '—') . '</div>'
+                . ($row->leave_type_code ? '<div class="os-sub">' . e($row->leave_type_code) . '</div>' : ''))
+            ->addColumn('period', fn ($row) => e(($row->period_start ? \Carbon\Carbon::parse($row->period_start)->format('d M Y') : '') . ' – ' . ($row->period_end ? \Carbon\Carbon::parse($row->period_end)->format('d M Y') : '')))
+            ->editColumn('available_balance', fn ($row) => '<span class="os-strong">' . (float) $row->available_balance . '</span>')
+            ->editColumn('opening_balance', fn ($row) => (float) $row->opening_balance)
+            ->editColumn('accrued', fn ($row) => (float) $row->accrued)
+            ->editColumn('availed', fn ($row) => (float) $row->availed)
+            ->editColumn('pending', fn ($row) => (float) $row->pending)
+            ->editColumn('updated_at', fn ($row) => $this->dateTimeCell($row->updated_at))
+            ->rawColumns(['employee', 'leave_type_name', 'available_balance', 'updated_at'])
+            ->make(true);
+    }
+
+    public function syncLeaveBalances(LeaveBalanceSync $sync)
     {
         return $this->runPullSync($sync);
     }

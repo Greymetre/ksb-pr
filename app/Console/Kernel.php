@@ -66,6 +66,21 @@ class Kernel extends ConsoleKernel
             ->timezone('Asia/Kolkata')
             ->twiceDailyAt(6, 18, 30)
             ->withoutOverlapping();
+        // Order Dispatch Odoo: order status and dispatches changed since the last pull (06:40 and 18:40 IST)
+        $schedule->command('odoo:sync-dispatches')
+            ->timezone('Asia/Kolkata')
+            ->twiceDailyAt(6, 18, 40)
+            ->withoutOverlapping();
+        // Customer Outstanding Odoo: full snapshot of open invoices, after customers (06:45 and 18:45 IST)
+        $schedule->command('odoo:sync-outstandings')
+            ->timezone('Asia/Kolkata')
+            ->twiceDailyAt(6, 18, 45)
+            ->withoutOverlapping();
+        // Leave Balance Odoo: full snapshot of employee leave balances (06:50 and 18:50 IST)
+        $schedule->command('odoo:sync-leave-balances')
+            ->timezone('Asia/Kolkata')
+            ->twiceDailyAt(6, 18, 50)
+            ->withoutOverlapping();
         // Expenses to Odoo: push checked expenses every 5 minutes (off until ODOO_EXPENSE_PUSH=true)
         $schedule->command('odoo:push-expenses')
             ->timezone('Asia/Kolkata')

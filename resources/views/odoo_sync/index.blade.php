@@ -67,6 +67,27 @@
             <div class="os-key-meta">Pushed by Odoo, linked to FieldKonnect users</div>
           </div>
         </a>
+        <a class="os-module" href="{{ route('odoo_sync.dispatches') }}">
+          <div class="os-key-icon"><span class="material-icons">local_shipping</span></div>
+          <div class="os-key-body">
+            <div class="os-key-name">Order Dispatch Odoo <span class="os-pill os-pill-success os-pill-sm" style="margin-top:0">Ready</span></div>
+            <div class="os-key-meta">Order status and dispatches, twice a day</div>
+          </div>
+        </a>
+        <a class="os-module" href="{{ route('odoo_sync.outstandings') }}">
+          <div class="os-key-icon"><span class="material-icons">account_balance_wallet</span></div>
+          <div class="os-key-body">
+            <div class="os-key-name">Customer Outstanding Odoo <span class="os-pill os-pill-success os-pill-sm" style="margin-top:0">Ready</span></div>
+            <div class="os-key-meta">Open invoices snapshot, twice a day</div>
+          </div>
+        </a>
+        <a class="os-module" href="{{ route('odoo_sync.leave_balances') }}">
+          <div class="os-key-icon"><span class="material-icons">event_available</span></div>
+          <div class="os-key-body">
+            <div class="os-key-name">Leave Balance Odoo <span class="os-pill os-pill-success os-pill-sm" style="margin-top:0">Ready</span></div>
+            <div class="os-key-meta">Odoo leave balances, twice a day</div>
+          </div>
+        </a>
       </div>
     </div>
 

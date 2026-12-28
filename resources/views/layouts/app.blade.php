@@ -3037,6 +3037,27 @@
                                     <div class="d-none mobile_hide">Employee Master Odoo</div>
                                 </a>
                             </li>
+                            <li class="nav-link-btn {{ request()->routeIs('odoo_sync.dispatches') ? 'active' : '' }}">
+                                <a class="hoveradd2" href="{{ route('odoo_sync.dispatches') }}">
+                                    <i class="material-icons icon">local_shipping</i>
+                                    <span>Order Dispatch Odoo</span>
+                                    <div class="d-none mobile_hide">Order Dispatch Odoo</div>
+                                </a>
+                            </li>
+                            <li class="nav-link-btn {{ request()->routeIs('odoo_sync.outstandings') ? 'active' : '' }}">
+                                <a class="hoveradd2" href="{{ route('odoo_sync.outstandings') }}">
+                                    <i class="material-icons icon">account_balance_wallet</i>
+                                    <span>Customer Outstanding Odoo</span>
+                                    <div class="d-none mobile_hide">Customer Outstanding Odoo</div>
+                                </a>
+                            </li>
+                            <li class="nav-link-btn {{ request()->routeIs('odoo_sync.leave_balances') ? 'active' : '' }}">
+                                <a class="hoveradd2" href="{{ route('odoo_sync.leave_balances') }}">
+                                    <i class="material-icons icon">event_available</i>
+                                    <span>Leave Balance Odoo</span>
+                                    <div class="d-none mobile_hide">Leave Balance Odoo</div>
+                                </a>
+                            </li>
                         </ul>
                     </div>
                 </li>
