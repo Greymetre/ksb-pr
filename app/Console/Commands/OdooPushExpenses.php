@@ -47,6 +47,9 @@ class OdooPushExpenses extends Command
             }
         }
 
+        // Checked before sending: afterwards a just-sent record would read as "already sent"
+        $notSent = $ids ? $push->explain($ids) : [];
+
         $result = $push->run(max((int) $this->option('limit'), 1), $ids ?: null, $from, $dryRun);
 
         if ($dryRun) {
@@ -55,7 +58,7 @@ class OdooPushExpenses extends Command
             }
         }
 
-        foreach ($ids ? $push->explain($ids) : [] as $id => $reason) {
+        foreach ($notSent as $id => $reason) {
             $this->warn("Expense {$id} not sent: {$reason}");
         }
 
