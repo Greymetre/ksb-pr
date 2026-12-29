@@ -76,6 +76,14 @@
                                                 <option value="0">Pending</option>
                                             </select>
                                         </div>
+                                        <div class="p-2" style="width:190px;">
+                                            <select class="selectpicker" name="order_kind" id="order_kind"
+                                                data-style="select-with-transition">
+                                                <option value="">Order Type</option>
+                                                <option value="primary">Primary (Distributor / Dealer)</option>
+                                                <option value="secondary">Secondary (Retailer)</option>
+                                            </select>
+                                        </div>
 
                                         <div class="p-2" style="width:190px;">
                                             <select class="selectpicker" multiple name="designation_id[]" id="designation_id"
@@ -181,6 +189,7 @@
                                 <th>Branch</th>
                                 <th>{!! trans('panel.order.order_date') !!}</th>
                                 <th>{!! trans('panel.order.orderno') !!}</th>
+                                <th>Order Type</th>
                                 <!-- <th>{!! trans('panel.global.buyer_name') !!}</th> -->
                                 <th>Buyer Name</th>
                                 <!-- <th>{!! trans('panel.global.seller_name') !!}</th> -->
@@ -224,6 +233,7 @@
                     d.distributor_id = $('#distributor_id').val();
                     d.customer_type_id = $('#customer_type_id').val();
                     d.pending_status = $('#pending_status').val();
+                    d.order_kind = $('#order_kind').val();
                     d.startdate = $('#start_date').val();
                     d.enddate = $('#end_date').val();
                     d.user_id = $('#user_id').val();
@@ -268,6 +278,13 @@
                     name: 'orderno',
                     "defaultContent": '',
                     orderable: false,
+                },
+                {
+                    data: 'order_kind',
+                    name: 'order_kind',
+                    "defaultContent": '',
+                    orderable: false,
+                    searchable: false
                 },
                 {
                     data: 'buyer_name',
@@ -357,6 +374,9 @@
             table.draw();
         });
         $('#pending_status').change(function() {
+            table.draw();
+        });
+        $('#order_kind').change(function() {
             table.draw();
         });
         $('#designation_id').change(function() {

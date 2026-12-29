@@ -4,6 +4,7 @@ namespace App\DataTables;
 
 use App\Models\Order;
 use App\Models\ParentDetail;
+use App\Services\Odoo\OrderPush;
 use Yajra\DataTables\Html\Button;
 use Yajra\DataTables\Html\Column;
 use Yajra\DataTables\Html\Editor\Editor;
@@ -49,6 +50,12 @@ class OrderDataTable extends DataTable
             ->addColumn('seller_name', function ($data) {
                 return $this->customerDisplayName($data->sellerCustomer);
             })
+            // Primary = Distributor / Dealer ordering for itself (same rule as the Odoo order push)
+            ->addColumn('order_kind', function ($data) {
+                return OrderPush::isPrimary($data, optional(optional($data->buyerCustomer)->customertypes)->type_name)
+                    ? '<span class="badge badge-success">Primary</span>'
+                    : '<span class="badge badge-info">Secondary</span>';
+            })
             ->addColumn('action', function ($query) {
                 $btn = '';
                 $activebtn = '';
@@ -80,7 +87,7 @@ class OrderDataTable extends DataTable
                                 ' . $btn . '
                             </div>' . $activebtn;
             })
-            ->rawColumns(['action', 'total_gst']);
+            ->rawColumns(['action', 'total_gst', 'order_kind']);
     }
 
     /**
@@ -105,7 +112,7 @@ class OrderDataTable extends DataTable
     {
         $userids = getUsersReportingToAuth();
 
-        $query = $model->with('executive.getdesignation', 'executive.getbranch', 'buyerCustomer', 'sellerCustomer', 'statusname', 'createdbyname');
+        $query = $model->with('executive.getdesignation', 'executive.getbranch', 'buyerCustomer.customertypes', 'sellerCustomer', 'statusname', 'createdbyname');
 
         if (auth()->user()->hasRole('Distributor')) {
             $query->where('seller_id', auth()->user()->customerid);
@@ -131,6 +138,13 @@ class OrderDataTable extends DataTable
             } else {
                 $query->where('status_id', request()->get('pending_status'));
             }
+        }
+        if (in_array(request()->get('order_kind'), ['primary', 'secondary'], true)) {
+            $primary = "orders.seller_id = orders.buyer_id AND EXISTS (SELECT 1 FROM customers pc JOIN customer_types pct ON pct.id = pc.customertype"
+                . " WHERE pc.id = orders.buyer_id AND LOWER(TRIM(pct.type_name)) IN ('distributor', 'dealer'))";
+            request()->get('order_kind') === 'primary'
+                ? $query->whereRaw('(' . $primary . ')')
+                : $query->whereRaw('NOT (' . $primary . ' AND orders.seller_id IS NOT NULL)');
         }
         if (request()->get('startdate')) {
             $query->where('order_date', '>=', request()->get('startdate'));
