@@ -30,11 +30,11 @@ class ExpensesController extends Controller
 {
     private function canAccessAllExpenses(): bool
     {
-        return Auth::user()->hasRole('superadmin')
-            || Auth::user()->hasRole('Admin')
-            || Auth::user()->hasRole('Sub_Admin')
-            || Auth::user()->hasRole('HR_Admin')
-            || Auth::user()->hasRole('HO_Account');
+        $user = Auth::user();
+
+        // any other "admin" role (e.g. SubAdmin) sees all expenses once it has the expense_access permission
+        return $user->hasAnyRole(['superadmin', 'Admin', 'Sub_Admin', 'HR_Admin', 'HO_Account'])
+            || (userHasAllDataAccess($user) && $user->can('expense_access'));
     }
 
     private function abortUnlessCanAccessExpense(Expenses $expense): void
@@ -293,12 +293,12 @@ class ExpensesController extends Controller
     {
         $userids = getUsersReportingToAuth();
 
-        if (Auth::user()->hasRole('superadmin') || Auth::user()->hasRole('Admin') || Auth::user()->hasRole('Sub_Admin') || Auth::user()->hasRole('HR_Admin') || Auth::user()->hasRole('HO_Account')) {
+        if ($this->canAccessAllExpenses()) {
 
             $users = User::whereDoesntHave('roles', function ($query) {
                 $query->where('id', 29);
             })->where('active', '=', 'Y')->where(function ($query) use ($userids) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('HR_Admin') && !Auth::user()->hasRole('HO_Account')) {
+                if (!$this->canAccessAllExpenses()) {
                     $query->whereIn('id', $userids);
                 }
             })->select('id', 'name')->get();
@@ -343,7 +343,7 @@ class ExpensesController extends Controller
         if ($validator->passes()) {
             $data = $request->all();
 
-            if (Auth::user()->hasRole('superadmin') || Auth::user()->hasRole('Admin') || Auth::user()->hasRole('Sub_Admin') || Auth::user()->hasRole('HR_Admin') || Auth::user()->hasRole('HO_Account')) {
+            if ($this->canAccessAllExpenses()) {
 
                 $data = array(
                     'expenses_type' => $request->expenses_type ?? NULL,
@@ -526,10 +526,10 @@ class ExpensesController extends Controller
         //                     }
         //                     })->select('id','name')->get();
 
-        if (Auth::user()->hasRole('superadmin') || Auth::user()->hasRole('Admin') || Auth::user()->hasRole('Sub_Admin') || Auth::user()->hasRole('HR_Admin') || Auth::user()->hasRole('HO_Account')) {
+        if ($this->canAccessAllExpenses()) {
 
             $users = User::where('active', '=', 'Y')->where(function ($query) use ($userids) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('HR_Admin') && !Auth::user()->hasRole('HO_Account')) {
+                if (!$this->canAccessAllExpenses()) {
                     $query->whereIn('id', $userids);
                 }
             })->select('id', 'name')->get();

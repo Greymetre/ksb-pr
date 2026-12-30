@@ -179,7 +179,7 @@ foreach ($expense->getMedia('expense_file') as $expenseMedia) {
 
 
             <?php
-            if (Auth::user()->hasRole('superadmin') || Auth::user()->hasRole('Admin') || Auth::user()->hasRole('Sub_Admin') || Auth::user()->hasRole('HR_Admin') || Auth::user()->hasRole('HO_Account')) { ?>
+            if (Auth::user()->hasRole('superadmin') || Auth::user()->hasRole('Admin') || Auth::user()->hasRole('Sub_Admin') || Auth::user()->hasRole('HR_Admin') || Auth::user()->hasRole('HO_Account') || (userHasAllDataAccess() && Auth::user()->can('expenses_edit'))) { ?>
 
               <a class="btn btn-warning" href="{{route('expenses.edit', ['expense' => $expense->id])}}" role="button">Edit</a>
 

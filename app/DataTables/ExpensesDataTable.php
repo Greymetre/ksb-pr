@@ -138,7 +138,10 @@ class ExpensesDataTable extends DataTable
         $login_userid = Auth::user()->id;
         $all_users = User::all();
         $userinfo = User::where('id', '=', $login_userid)->first();
-        if (!$userinfo->hasRole('superadmin') && !$userinfo->hasRole('Admin') && !$userinfo->hasRole('Sub_Admin') && !$userinfo->hasRole('HR_Admin') && !$userinfo->hasRole('HO_Account')  && !$userinfo->hasRole('Sub_Support') && !$userinfo->hasRole('Accounts Order') && !$userinfo->hasRole('Service Admin') && !$userinfo->hasRole('All Customers')) {
+        // any other "admin" role (e.g. SubAdmin) sees all expenses once it has the expense_access permission
+        $hasAllDataAccess = $userinfo->hasAnyRole(['superadmin', 'Admin', 'Sub_Admin'])
+            || (userHasAllDataAccess($userinfo) && $userinfo->can('expense_access'));
+        if (!$hasAllDataAccess && !$userinfo->hasRole('HR_Admin') && !$userinfo->hasRole('HO_Account')  && !$userinfo->hasRole('Sub_Support') && !$userinfo->hasRole('Accounts Order') && !$userinfo->hasRole('Service Admin') && !$userinfo->hasRole('All Customers')) {
             $userids = array($login_userid);
             $test = getAllChild(array($login_userid), $all_users);
             while (count($test) > 0) {
@@ -163,7 +166,7 @@ class ExpensesDataTable extends DataTable
                 $query->where('payroll', $payrollid);
             });
         }
-        if (!$userinfo->hasRole('superadmin') && !$userinfo->hasRole('Admin') && !$userinfo->hasRole('Sub_Admin')){
+        if (!$hasAllDataAccess) {
             $data->whereIn('user_id', $userids);
         }
 
