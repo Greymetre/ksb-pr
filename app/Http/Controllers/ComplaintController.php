@@ -42,9 +42,16 @@ use Illuminate\Support\Facades\Schema;
 class ComplaintController extends Controller
 {
 
+    /** @var array|null|false false until looked up, null when the user is not limited to a team */
+    private $reviewTeamIds = false;
+
     public function __construct()
     {
         $this->middleware('auth');
+        $this->middleware(function ($request, $next) {
+            $this->guardSalesTeam($request);
+            return $next($request);
+        });
         $this->complaint = new Complaint();
         $this->path = 'complaints';
     }
@@ -60,6 +67,57 @@ class ComplaintController extends Controller
         $creatorIds = Complaint::whereNotNull('created_by')->distinct()->pluck('created_by');
         $creators = User::whereIn('id', $creatorIds)->where('active', 'Y')->orderBy('name')->get(['id', 'name']);
         return view('complaint.index_mobile_v3', compact('creators'));
+    }
+
+    /**
+     * Sales Team only opens complaints assigned to or created by its reporting team,
+     * and changes a status only with the matching permission. Other roles are not limited here.
+     */
+    private function guardSalesTeam(Request $request): void
+    {
+        $teamIds = salesTeamUserIds();
+        if ($teamIds === null) {
+            return;
+        }
+
+        $method = $request->route()->getActionMethod();
+        $permission = [
+            'cancelComplaint' => 'cancel_complaint',
+            'pendingComplaint' => 'pending_complaint',
+            'openComplaint' => 'open_complaint',
+            'completeComplaint' => 'complete_complaint',
+            'closeComplaint' => 'close_complaint',
+            'work_done' => 'work_done_complaint',
+            'work_done_submit' => 'work_done_complaint',
+            'assign_user' => 'complaint_edit',
+            'assign_service_center' => 'complaint_edit',
+            'deleteAttachment' => 'complaint_edit',
+        ][$method] ?? null;
+        abort_if($permission && Gate::denies($permission), 403, '403 Forbidden');
+
+        $complaint = $request->route('complaint');
+        $complaintId = $complaint instanceof Complaint ? $complaint->id : $complaint;
+        if (!$complaintId && $method === 'deleteAttachment') {
+            $complaintId = Media::where('id', $request->id)->where('model_type', (new Complaint())->getMorphClass())->value('model_id');
+            abort_unless($complaintId, 403, '403 Forbidden');
+        } elseif (!$complaintId && ($permission || in_array($method, ['checkCompleteComplaint', 'complaint_add_notes'], true))) {
+            // read the same field the action itself uses
+            $complaintId = in_array($method, ['work_done_submit', 'assign_user', 'assign_service_center', 'complaint_add_notes'], true)
+                ? $request->complaint_id
+                : $request->id;
+            abort_unless($complaintId, 403, '403 Forbidden');
+        }
+        if (!$complaintId) {
+            return;
+        }
+
+        abort_unless(
+            Complaint::whereKey($complaintId)
+                ->where(fn ($scope) => $scope->whereIn('assign_user', $teamIds)->orWhereIn('created_by', $teamIds))
+                ->exists(),
+            403,
+            '403 Forbidden'
+        );
     }
 
     private function crmComplaintQuery(Request $request)
@@ -118,7 +176,7 @@ class ComplaintController extends Controller
             'status_url' => match (true) {
                 Auth::user()->can('complaint_edit') && (int) $complaint->complaint_status === 0
                     => route('complaints.edit', ['complaint' => $complaint->id, 'office_action' => 1]),
-                Auth::user()->can('complaint_review') && (int) $complaint->complaint_status === 6
+                (int) $complaint->complaint_status === 6 && $this->canReviewComplaint($complaint)
                     => route('complaints.edit', ['complaint' => $complaint->id, 'review_action' => 1]),
                 Auth::user()->can('complaint_view') && in_array((int) $complaint->complaint_status, [3, 4], true)
                     => route('complaints.edit', ['complaint' => $complaint->id, 'view_action' => 1]),
@@ -758,9 +816,26 @@ class ComplaintController extends Controller
     /**
      * Reviewing is the office side sign-off: approve/reject per authorised person and the final call.
      */
-    private function canReviewComplaints()
+    private function canReviewComplaint(Complaint $complaint): bool
     {
-        return Auth::user()->can('complaint_review');
+        if (!Auth::user()->can('complaint_review')) {
+            return false;
+        }
+
+        // looked up once per request, the listing asks for every row
+        if ($this->reviewTeamIds === false) {
+            $this->reviewTeamIds = salesTeamUserIds();
+        }
+        if ($this->reviewTeamIds === null) {
+            return true;
+        }
+
+        // Sales Team: only a senior of the creator or assigned user reviews, never the creator
+        $juniorIds = array_diff($this->reviewTeamIds, [(int) Auth::id()]);
+
+        return (int) $complaint->created_by !== (int) Auth::id()
+            && (in_array((int) $complaint->created_by, $juniorIds, true)
+                || in_array((int) $complaint->assign_user, $juniorIds, true));
     }
 
     /**
@@ -824,7 +899,7 @@ class ComplaintController extends Controller
             'final_decision' => $validated['final_decision'] ?? null,
             'updated_by' => auth()->id(),
         ];
-        if ($this->canReviewComplaints() && Schema::hasColumn('complaint_office_actions', 'review_decision')) {
+        if ($this->canReviewComplaint($complaint) && Schema::hasColumn('complaint_office_actions', 'review_decision')) {
             $data['department_head_decision'] = $validated['department_head_decision'] ?? null;
             $data['manager_decision'] = $validated['manager_decision'] ?? null;
             if (!empty($validated['review_decision'])) {
@@ -852,7 +927,7 @@ class ComplaintController extends Controller
     {
         $requestedReviewAction = request()->boolean('review_action');
         $requestedViewAction = request()->boolean('view_action');
-        abort_unless($requestedViewAction ? Auth::user()->can('complaint_view') : ($requestedReviewAction ? $this->canReviewComplaints() : Auth::user()->can('complaint_edit')), 403);
+        abort_unless($requestedViewAction ? Auth::user()->can('complaint_view') : ($requestedReviewAction ? $this->canReviewComplaint($complaint) : Auth::user()->can('complaint_edit')), 403);
         abort_unless($requestedViewAction ? in_array((int) $complaint->complaint_status, [3, 4], true) : in_array((int) $complaint->complaint_status, [0, 6], true), 422, 'This complaint is not available for the requested action.');
         $visibleUserIds = array_values(array_unique(array_merge(getUsersReportingToAuth(auth()->id()), [auth()->id()])));
         $customerIds = EmployeeDetail::whereIn('user_id', $visibleUserIds)->where(fn ($query) => $query->whereNull('active')->orWhere('active', 'Y'))->distinct()->pluck('customer_id');
@@ -886,7 +961,7 @@ class ComplaintController extends Controller
         $reviewActionMode = request()->boolean('review_action') && (int) $complaint->complaint_status === 6;
         $viewActionMode = request()->boolean('view_action') && in_array((int) $complaint->complaint_status, [3, 4], true);
         $officeActionEditable = $officeActionMode || ((int) $complaint->complaint_status === 6 && !$reviewActionMode);
-        $canReview = $this->canReviewComplaints() && $reviewActionMode && Schema::hasColumn('complaint_office_actions', 'review_decision');
+        $canReview = $this->canReviewComplaint($complaint) && $reviewActionMode && Schema::hasColumn('complaint_office_actions', 'review_decision');
         $currentAttachments = $this->complaintAttachments($complaint);
         return view('complaint.create_mobile', compact('dealers', 'categories', 'receivedThrough', 'exampleComplaintNumber', 'editData', 'complaintDate', 'currentAttachments', 'visitReport', 'officeActionEnabled', 'officeActionMode', 'reviewActionMode', 'viewActionMode', 'officeActionEditable', 'canReview'))->with('complaints', $complaint);
     }
@@ -900,7 +975,7 @@ class ComplaintController extends Controller
      */
     public function update(Request $request, Complaint $complaint)
     {
-        abort_unless($request->boolean('review_action_mode') ? $this->canReviewComplaints() : Auth::user()->can('complaint_edit'), 403);
+        abort_unless($request->boolean('review_action_mode') ? $this->canReviewComplaint($complaint) : Auth::user()->can('complaint_edit'), 403);
         abort_unless(in_array((int) $complaint->complaint_status, [0, 6], true), 422, 'Only open or in review complaints can be edited.');
         if ($request->boolean('office_action_mode')) {
             abort_unless((int) $complaint->complaint_status === 0, 422, 'Office action can only be submitted for an open complaint.');
@@ -912,7 +987,7 @@ class ComplaintController extends Controller
             return Redirect::to('complaints')->with('message_success', 'Office action submitted. Complaint moved to In Review.');
         }
         if ($request->boolean('review_action_mode')) {
-            abort_unless($this->canReviewComplaints() && (int) $complaint->complaint_status === 6, 403);
+            abort_unless($this->canReviewComplaint($complaint) && (int) $complaint->complaint_status === 6, 403);
             $validated = $request->validate([
                 'department_head_decision' => 'nullable|in:Approved,Rejected',
                 'manager_decision' => 'nullable|in:Approved,Rejected',

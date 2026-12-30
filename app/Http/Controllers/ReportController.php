@@ -1002,6 +1002,8 @@ public function dealerProductivityExport(Request $request)
                 
                 
                 
+            $isSalesTeam = salesTeamUserIds() !== null;
+
             return Datatables::of($data)
                 ->addIndexColumn()
                 ->addColumn('checkbox', function ($data) {
@@ -1065,8 +1067,12 @@ public function dealerProductivityExport(Request $request)
                             </div>';
                 })
 
-                ->addColumn('action_status', function ($query) {
+                ->addColumn('action_status', function ($query) use ($isSalesTeam) {
                     $btn = '';
+                    // Sales Team cannot approve or reject its own attendance
+                    if ($isSalesTeam && $query->user_id == Auth::user()->id) {
+                        return '';
+                    }
                     // if(auth()->user()->can(['attendance_delete'])  && $query->punchin_date == date('Y-m-d'))
                     // {
 
@@ -1101,6 +1107,11 @@ public function dealerProductivityExport(Request $request)
 
 
                     // }
+                    if ($isSalesTeam) {
+                        // approve / reject only, no Punch Out Now
+                        $btn = preg_replace('/<a [^>]*punchoutnow.*?<\/a>/s', '', $btn);
+                    }
+
                     return '<div class="btn-group btn-group-sm" role="group" aria-label="Small button group">
                                 ' . $btn . '
                             </div>';
@@ -1319,6 +1330,10 @@ public function dealerProductivityExport(Request $request)
 
                 ->addColumn('action_status', function ($query) {
                     $btn = '';
+                    // Sales Team cannot approve or reject its own attendance
+                    if ($query->user_id == Auth::user()->id && salesTeamUserIds() !== null) {
+                        return '';
+                    }
                     // if(auth()->user()->can(['attendance_delete'])  && $query->punchin_date == date('Y-m-d'))
                     // {
 

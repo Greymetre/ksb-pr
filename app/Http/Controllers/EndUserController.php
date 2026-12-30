@@ -18,6 +18,19 @@ use Illuminate\Http\Response;
 class EndUserController extends Controller
 {
     /**
+     * Sales Team needs the permission and may only change end users it can see; other roles are not limited here.
+     */
+    private function guardSalesTeam(string $permission, $endUserId = null): void
+    {
+        if (salesTeamUserIds() === null) {
+            return;
+        }
+
+        abort_if(Gate::denies($permission), 403, '403 Forbidden');
+        abort_if($endUserId && !EndUser::visibleToSalesTeam()->whereKey($endUserId)->exists(), 403, '403 Forbidden');
+    }
+
+    /**
      * Display a listing of the resource.
      *
      * @return \Illuminate\Http\Response
@@ -37,6 +50,7 @@ class EndUserController extends Controller
      */
     public function create()
     {
+        $this->guardSalesTeam('end_user_create');
         $states = State::where('active', 'Y')->get();
         $pincodes = Pincode::where('active', 'Y')->get();
         $endUser = new EndUser();
@@ -51,6 +65,7 @@ class EndUserController extends Controller
      */
     public function store(Request $request)
     {
+        $this->guardSalesTeam('end_user_create');
         $rules = [
             'customer_number'    => 'required',
             'customer_state'          => 'required',
@@ -104,6 +119,7 @@ class EndUserController extends Controller
      */
     public function edit(EndUser $endUser)
     {
+        $this->guardSalesTeam('end_user_edit', $endUser->id);
         $states = State::where('active', 'Y')->get();
         $pincodes = Pincode::where('active', 'Y')->get();
         return view('end_user.form', compact('endUser', 'states', 'pincodes'));
@@ -118,6 +134,7 @@ class EndUserController extends Controller
      */
     public function update(Request $request, EndUser $endUser)
     {
+        $this->guardSalesTeam('end_user_edit', $endUser->id);
         $rules = [
             'customer_number'    => 'required',
             'customer_state'          => 'required',
@@ -165,6 +182,7 @@ class EndUserController extends Controller
 
     public function active(Request $request)
     {
+        $this->guardSalesTeam('user_active', $request['id']);
         if (EndUser::where('id', $request['id'])->update(['status' => ($request['active'] == '1') ? '0' : '1'])) {
             $user = EndUser::find($request['id']);
             

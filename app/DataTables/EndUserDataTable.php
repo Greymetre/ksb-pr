@@ -63,7 +63,7 @@ class EndUserDataTable extends DataTable
     public function query(EndUser $model, Request $request)
     {
 
-        $data = $model->with('state', 'district', 'city', 'pincodeDetails');
+        $data = $model->visibleToSalesTeam()->with('state', 'district', 'city', 'pincodeDetails');
 
         if ($request->start_date != null  && $request->start_date != '') {
             $data->whereDate('created_at', '>=', $request->start_date);

@@ -1168,8 +1168,31 @@ if (
     // }
   }
 
+  /**
+   * Attendance ids the logged in user may approve or reject.
+   * Sales Team is limited to its reporting team and never its own attendance; other roles are not limited here.
+   */
+  private function approvableAttendanceIds($ids): array
+  {
+    $ids = array_filter(array_map('intval', explode(',', (string) $ids)));
+    $teamIds = salesTeamUserIds();
+    if ($teamIds === null) {
+      return $ids;
+    }
+
+    $allowed = Attendance::whereIn('id', $ids)
+      ->whereIn('user_id', $teamIds)
+      ->where('user_id', '!=', Auth::id())
+      ->pluck('id')
+      ->all();
+    abort_if(empty($allowed), 403, '403 Forbidden');
+
+    return $allowed;
+  }
+
   public function removePunchout(Request $request)
   {
+    abort_if(Gate::denies('attendance_punchout'), Response::HTTP_FORBIDDEN, '403 Forbidden');
     try {
       if (Attendance::where('id', '=', $request['id'])->whereDate('punchin_date', '=', date('Y-m-d'))->update([
         'punchout_date' => null,
@@ -1191,7 +1214,7 @@ if (
   }
   public function destroy($id)
   {
-    ////abort_if(Gate::denies('customer_delete'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+    abort_if(Gate::denies('attendance_delete'), Response::HTTP_FORBIDDEN, '403 Forbidden');
     try {
       $attendance_details = Attendance::where('id', '=', $id)->first();
       $attendance = Attendance::whereDate('punchin_date', '=', $attendance_details->punchin_date)->where('id', '=', $id)->first();
@@ -1208,8 +1231,8 @@ if (
 
   public function approveAttendance(Request $request)
   {
+    $ids = $this->approvableAttendanceIds($request['id']);
     try {
-      $ids = explode(',', $request['id']);
       foreach ($ids as $key => $value) {
         $attendance = Attendance::find($value);
         if (!$attendance) continue;
@@ -1230,8 +1253,8 @@ if (
   public function rejectAttendance(Request $request)
   {
     $remark_status  = $request['remark_status'] ?? null;
+    $id_array = $this->approvableAttendanceIds($request['attendance_id']);
     try {
-      $id_array = explode(',', $request['attendance_id']);
       foreach ($id_array as $key => $value) {
         $attendance = Attendance::find($value);
         if (!$attendance) continue;
@@ -1258,6 +1281,8 @@ if (
 
   public function punchoutnow(Request $request)
   {
+    // Sales Team may only approve or reject
+    abort_if(salesTeamUserIds() !== null, 403, '403 Forbidden');
     try {
       $user = $request->user();
       $validator = Validator::make($request->all(), [

@@ -28,7 +28,7 @@ class EndUserExport implements FromCollection, WithHeadings, ShouldAutoSize, Wit
     public function collection()
     {
 
-        $query = EndUser::with('pincodeDetails', 'state', 'district', 'city');
+        $query = EndUser::visibleToSalesTeam()->with('pincodeDetails', 'state', 'district', 'city');
         
         if ($this->designation_id && $this->designation_id != '' && $this->designation_id != NULL) {
             $query->where('designation_id', $this->designation_id);

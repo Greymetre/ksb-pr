@@ -13,6 +13,22 @@ class EndUser extends Model
 
     public $timestamps = true;
 
+    /**
+     * Sales Team sees only the end users of complaints assigned to or created by its reporting team.
+     */
+    public function scopeVisibleToSalesTeam($query)
+    {
+        $teamIds = salesTeamUserIds();
+        if ($teamIds === null) {
+            return $query;
+        }
+
+        return $query->whereIn('id', Complaint::query()
+            ->whereNotNull('end_user_id')
+            ->where(fn ($scope) => $scope->whereIn('assign_user', $teamIds)->orWhereIn('created_by', $teamIds))
+            ->select('end_user_id'));
+    }
+
     public function pincodeDetails()
     {
         return $this->belongsTo(Pincode::class, 'customer_pindcode', 'id');

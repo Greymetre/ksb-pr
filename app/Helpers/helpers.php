@@ -552,7 +552,7 @@ if (! function_exists('userHasAllDataAccess')) {
 
 if (! function_exists('salesTeamUserIds')) {
     /**
-     * Users whose sales targets the logged in user may see or edit.
+     * Users whose sales targets and attendance the logged in user may see or act on.
      * Sales Team is limited to itself and its reporting team; null means no limit.
      */
     function salesTeamUserIds(): ?array
