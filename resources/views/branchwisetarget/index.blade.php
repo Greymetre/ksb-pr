@@ -219,7 +219,7 @@
           </h4>
         </div>
         <div class="modal-body">
-          <form method="POST" action="{{ route('sales-target-users.store') }}" enctype="multipart/form-data" id="updateSalesTargetForm">
+          <form method="POST" action="{{ route('branch_target.update') }}" enctype="multipart/form-data" id="updateSalesTargetForm">
             @csrf
             <div class="row">
               <div class="col-md-6">
@@ -464,7 +464,7 @@
         var id = $(this).attr('id');
 
         $.ajax({
-          url: base_url + '/sales-target-users/' + id,
+          url: base_url + '/branch_target/edit/' + id,
           dataType: "json",
           success: function(data) {
             $('#user_id').val(data.user_id);

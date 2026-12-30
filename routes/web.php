@@ -614,6 +614,8 @@ Route::group(['middleware' => ['auth', 'resource.permission']], function () {
     Route::any('branch-target-template', [SalesTargetUsersController::class, 'branch_target_template'])->name('branch-target-template');
     Route::post('branch_target_upload', [SalesTargetUsersController::class, 'branch_target_upload'])->name('branch_target_upload');
     Route::post('branch_target/list', [SalesTargetUsersController::class, 'branch_target_list'])->name('branch_target.list');
+    Route::get('branch_target/edit/{id}', [SalesTargetUsersController::class, 'branch_target_edit'])->name('branch_target.edit');
+    Route::post('branch_target/update', [SalesTargetUsersController::class, 'branch_target_update'])->name('branch_target.update');
     Route::get('branch_target/delete', [SalesTargetUsersController::class, 'branch_target_delete'])->name('branch_target.delete');
     Route::any('branch_target/download', [SalesTargetUsersController::class, 'branch_target_download'])->name('branch_target.download');
 

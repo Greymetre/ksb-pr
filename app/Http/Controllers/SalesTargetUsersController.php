@@ -92,6 +92,41 @@ class SalesTargetUsersController extends Controller
         $this->path = 'salestargetusers';
     }
 
+    // Sales Team only reaches targets of its own reporting team; other roles are not limited here
+    private function scopeTargetsToTeam($query)
+    {
+        $teamIds = salesTeamUserIds();
+
+        return $teamIds === null ? $query : $query->whereIn('user_id', $teamIds);
+    }
+
+    private function scopeCustomersToTeam($query)
+    {
+        $teamIds = salesTeamUserIds();
+        if ($teamIds === null) {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($teamIds) {
+            $q->whereIn('executive_id', $teamIds)
+                ->orWhereIn('created_by', $teamIds)
+                ->orWhereHas('getemployeedetail', fn ($employee) => $employee->whereIn('user_id', $teamIds));
+        });
+    }
+
+    private function scopeDealerTargetsToTeam($query)
+    {
+        return salesTeamUserIds() === null
+            ? $query
+            : $query->whereHas('customer', fn ($customer) => $this->scopeCustomersToTeam($customer));
+    }
+
+    private function abortUnlessTeamUser($userId): void
+    {
+        $teamIds = salesTeamUserIds();
+        abort_unless($teamIds === null || in_array((int) $userId, $teamIds, true), 403, '403 Forbidden');
+    }
+
     public function sales_target_users_list(Request $request)
     {
         $userid = auth()->user()->id;
@@ -208,9 +243,10 @@ class SalesTargetUsersController extends Controller
     public function sales_target_users(Request $request)
     {
         $sales_target_users = SalesTargetUsers::latest()->get();
+        $teamIds = salesTeamUserIds();
         $users = User::whereDoesntHave('roles', function ($query) {
             $query->where('id', 29);
-        })->get();
+        })->when($teamIds !== null, fn ($query) => $query->whereIn('id', $teamIds))->get();
         $branches = Branch::latest()->get();
         $divisions = Division::latest()->get();
         $currentYear = Carbon::now()->year;
@@ -290,7 +326,8 @@ class SalesTargetUsersController extends Controller
 
     public function sales_target_users_delete(Request $request)
     {
-        SalesTargetUsers::where('id', $request->id)->delete();
+        abort_if(Gate::denies('target_users_access_delete'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+        $this->scopeTargetsToTeam(SalesTargetUsers::where('id', $request->id))->delete();
 
         return response()->json(['status' => 'success', 'message' => 'Sales Target User Deleted successfully']);
     }
@@ -306,15 +343,18 @@ class SalesTargetUsersController extends Controller
     public function update_target_user_modal(Request $request, $id)
     {
         $id = decrypt($id);
-        $sales_target_user = SalesTargetUsers::find($id);
+        abort_if(Gate::denies('target_users_access_edit'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+        $sales_target_user = $this->scopeTargetsToTeam(SalesTargetUsers::query())->findOrFail($id);
         return response()->json($sales_target_user);
     }
 
     public function update_target_user_updte(Request $request)
     {
 
+        abort_if(Gate::denies('target_users_access_edit'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         $data = $request->all();
-        SalesTargetUsers::where('id', $data['id'])->update([
+        $this->abortUnlessTeamUser($data['user_id']);
+        $this->scopeTargetsToTeam(SalesTargetUsers::query())->findOrFail($data['id'])->update([
             'user_id' => $data['user_id'],
             'month' => $data['month'],
             'year' => $data['year'],
@@ -346,7 +386,7 @@ class SalesTargetUsersController extends Controller
     public function sales_target_dealers(Request $request)
     {
         $sales_target_users = SalesTargetCustomers::latest()->get();
-        $users = Customers::where('customertype', [3, 4])->get();
+        $users = $this->scopeCustomersToTeam(Customers::where('customertype', [3, 4]))->get();
         $branches = Branch::latest()->get();
         $divisions = Division::latest()->get();
         $currentYear = Carbon::now()->year;
@@ -359,7 +399,7 @@ class SalesTargetUsersController extends Controller
     public function sales_dealers_target_achievement(Request $request)
     {
 
-        $query = SalesTargetCustomers::with(['customer', 'customer.createdbyname'])->where(function ($query) use ($request) {
+        $query = $this->scopeDealerTargetsToTeam(SalesTargetCustomers::with(['customer', 'customer.createdbyname']))->where(function ($query) use ($request) {
 
             if (auth()->user()->hasRole('Customer Dealer')) {
                 $query->where('customer_id', auth()->user()->customerid);
@@ -569,7 +609,8 @@ class SalesTargetUsersController extends Controller
 
     public function sales_target_dealer_delete(Request $request)
     {
-        SalesTargetCustomers::where('id', $request->id)->delete();
+        abort_if(Gate::denies('target_users_access_delete'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+        $this->scopeDealerTargetsToTeam(SalesTargetCustomers::where('id', $request->id))->delete();
 
         return response()->json(['status' => 'success', 'message' => 'Sales Target Dealer Deleted successfully']);
     }
@@ -577,7 +618,8 @@ class SalesTargetUsersController extends Controller
     public function update_target_dealer_modal(Request $request, $id)
     {
         $id = decrypt($id);
-        $sales_target_user = SalesTargetCustomers::find($id);
+        abort_if(Gate::denies('target_users_access_edit'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+        $sales_target_user = $this->scopeDealerTargetsToTeam(SalesTargetCustomers::query())->findOrFail($id);
         // dd($sales_target_user->customer_id);
 
         $dealer_firm_name = Customers::where('id', $sales_target_user->customer_id)->first();
@@ -589,8 +631,12 @@ class SalesTargetUsersController extends Controller
     public function update_target_dealer_update(Request $request)
     {
 
+        abort_if(Gate::denies('target_users_access_edit'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         $data = $request->all();
-        SalesTargetCustomers::where('id', $data['id'])->update([
+        if (salesTeamUserIds() !== null) {
+            abort_unless($this->scopeCustomersToTeam(Customers::where('id', $data['customer_id']))->exists(), 403, '403 Forbidden');
+        }
+        $this->scopeDealerTargetsToTeam(SalesTargetCustomers::query())->findOrFail($data['id'])->update([
             'customer_id' => $data['customer_id'],
             'month' => $data['month'],
             'year' => $data['year'],
@@ -623,10 +669,10 @@ class SalesTargetUsersController extends Controller
     public function branches_sales_target(Request $request)
     {
         $sales_target_users = SalesTargetUsers::latest()->get();
-        $userIds = BranchWiseTarget::select('user_id')->distinct()->get();
+        $userIds = $this->scopeTargetsToTeam(BranchWiseTarget::query())->distinct()->pluck('user_id');
         $users = User::whereIn('id', $userIds)->get();
-        $branches =  BranchWiseTarget::select('branch_name')->distinct()->get();
-        $divisions = BranchWiseTarget::select('division_name')->distinct()->get();
+        $branches =  $this->scopeTargetsToTeam(BranchWiseTarget::select('branch_name'))->distinct()->get();
+        $divisions = $this->scopeTargetsToTeam(BranchWiseTarget::select('division_name'))->distinct()->get();
         $currentYear = Carbon::now()->year;
         $years = range($currentYear - 2, $currentYear + 2);
 
@@ -636,7 +682,7 @@ class SalesTargetUsersController extends Controller
 
     public function branch_target_list(Request $request)
     {
-        $query = BranchWiseTarget::with(['user', 'user.getbranch', 'user.getdesignation', 'user.getdivision'])->where(function ($query) use ($request) {
+        $query = $this->scopeTargetsToTeam(BranchWiseTarget::with(['user', 'user.getbranch', 'user.getdesignation', 'user.getdivision']))->where(function ($query) use ($request) {
 
             if ($request->month && $request->month != '' && $request->month != null) {
                 $query->where('month', $request->month);
@@ -750,9 +796,43 @@ class SalesTargetUsersController extends Controller
         return back()->with('success', 'Branch Wise Target Import successfully !!');
     }
 
+    public function branch_target_edit($id)
+    {
+        abort_if(Gate::denies('target_users_access_edit'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+
+        return response()->json($this->scopeTargetsToTeam(BranchWiseTarget::query())->findOrFail(decrypt($id)));
+    }
+
+    public function branch_target_update(Request $request)
+    {
+        abort_if(Gate::denies('target_users_access_edit'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+        $data = $request->validate([
+            'id' => ['required', 'integer'],
+            'user_id' => ['required', 'integer', 'exists:users,id'],
+            'month' => ['required', 'string'],
+            'year' => ['required'],
+            'target' => ['required', 'numeric', 'min:0'],
+        ]);
+        $this->abortUnlessTeamUser($data['user_id']);
+
+        $target = $this->scopeTargetsToTeam(BranchWiseTarget::query())->findOrFail($data['id']);
+        if ((int) $target->user_id !== (int) $data['user_id']) {
+            $target->user_name = User::where('id', $data['user_id'])->value('name');
+        }
+        $target->fill([
+            'user_id' => $data['user_id'],
+            'month' => $data['month'],
+            'year' => $data['year'],
+            'target' => $data['target'],
+        ])->save();
+
+        return back()->with('success', 'Branch Target Updated successfully !!');
+    }
+
     public function branch_target_delete(Request $request)
     {
-        BranchWiseTarget::where('id', $request->id)->delete();
+        abort_if(Gate::denies('target_users_access_delete'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+        $this->scopeTargetsToTeam(BranchWiseTarget::where('id', $request->id))->delete();
 
         return response()->json(['status' => 'success', 'message' => 'Branch Target Deleted successfully']);
     }

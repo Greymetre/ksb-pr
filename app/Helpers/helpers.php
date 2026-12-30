@@ -550,6 +550,22 @@ if (! function_exists('userHasAllDataAccess')) {
     }
 }
 
+if (! function_exists('salesTeamUserIds')) {
+    /**
+     * Users whose sales targets the logged in user may see or edit.
+     * Sales Team is limited to itself and its reporting team; null means no limit.
+     */
+    function salesTeamUserIds(): ?array
+    {
+        $user = Auth::user();
+        if (!$user || !$user->hasRole('Sales Team') || userHasAllDataAccess($user)) {
+            return null;
+        }
+
+        return array_map('intval', getUsersReportingToAuth($user->id));
+    }
+}
+
 if (! function_exists('getUsersReportingToAuth')) {
     function getUsersReportingToAuth($userid = '')
     {

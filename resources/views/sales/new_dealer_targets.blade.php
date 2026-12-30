@@ -161,9 +161,9 @@
                 <p>Track monthly new dealer appointment targets against achievement, by employee</p>
             </div>
             <div class="dealer-target-actions">
-                <button type="button" class="dealer-target-btn" id="openDealerTargetImport"><i class="material-icons">upload</i> Import</button>
+                <button type="button" class="dealer-target-btn" id="openDealerTargetImport" @if(salesTeamUserIds() !== null) style="display:none" @endif><i class="material-icons">upload</i> Import</button>
                 <a class="dealer-target-btn" href="{{ route('new-dealer-targets.export', request()->only(['search', 'zone_id', 'month'])) }}"><i class="material-icons">download</i> Export</a>
-                <button type="button" class="dealer-target-btn primary" id="openNewDealerTarget"><i class="material-icons">add</i> New Target</button>
+                <button type="button" class="dealer-target-btn primary" id="openNewDealerTarget" @if(salesTeamUserIds() !== null) style="display:none" @endif><i class="material-icons">add</i> New Target</button>
             </div>
         </div>
 

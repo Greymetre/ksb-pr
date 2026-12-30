@@ -18,7 +18,9 @@ class NewDealerTargetController extends Controller
 {
     public function index(Request $request)
     {
+        $teamIds = salesTeamUserIds();
         $users = User::query()
+            ->when($teamIds !== null, fn ($query) => $query->whereIn('id', $teamIds))
             ->orderBy('name')
             ->get(['id', 'name', 'first_name', 'last_name', 'employee_codes']);
 
@@ -38,6 +40,7 @@ class NewDealerTargetController extends Controller
 
         $dealerTargets = NewDealerTarget::query()
             ->with(['user.getdivision'])
+            ->when($teamIds !== null, fn ($query) => $query->whereIn('user_id', $teamIds))
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = trim($request->input('search'));
                 $query->whereHas('user', function ($userQuery) use ($search) {
@@ -99,6 +102,18 @@ class NewDealerTargetController extends Controller
             abort_unless(auth()->user()->can('new_dealer_target_edit'), 403, '403 Forbidden');
         }
 
+        // Sales Team may only edit existing targets of its own reporting team
+        $teamIds = salesTeamUserIds();
+        if ($teamIds !== null) {
+            abort_unless(
+                $targetId
+                    && in_array((int) $validated['user_id'], $teamIds, true)
+                    && NewDealerTarget::query()->whereIn('user_id', $teamIds)->whereKey($targetId)->exists(),
+                403,
+                '403 Forbidden'
+            );
+        }
+
         $duplicate = NewDealerTarget::query()
             ->where('user_id', $validated['user_id'])
             ->whereDate('target_month', $month->toDateString())
@@ -145,6 +160,8 @@ class NewDealerTargetController extends Controller
 
     public function import(Request $request)
     {
+        abort_if(salesTeamUserIds() !== null, 403, '403 Forbidden');
+
         if (! Schema::hasTable('new_dealer_targets') || ! Schema::hasColumn('new_dealer_targets', 'achievement')) {
             return redirect()->route('new-dealer-targets')
                 ->with('setup_error', 'Dealer targets achievement setup is pending. Please run the latest database migration.');

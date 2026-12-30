@@ -33,8 +33,11 @@ class NewDealerTargetExport implements FromCollection, WithHeadings, WithMapping
 
     public function collection()
     {
+        $teamIds = salesTeamUserIds();
+
         return NewDealerTarget::query()
             ->with(['user.getdivision'])
+            ->when($teamIds !== null, fn ($query) => $query->whereIn('user_id', $teamIds))
             ->when($this->search, function ($query) {
                 $search = $this->search;
                 $query->whereHas('user', function ($userQuery) use ($search) {
