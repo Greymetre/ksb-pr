@@ -57,7 +57,7 @@ class TransactionHistoryExport implements FromCollection, WithHeadings, ShouldAu
             $userid = Auth::user()->id;
             $userinfo = User::find($userid);
 
-            if (!$userinfo->hasRole('superadmin') && !$userinfo->hasRole('Admin')) {
+            if (!$userinfo->hasRole('superadmin') && !$userinfo->hasRole(['Admin', 'SubAdmin'])) {
                 // $data->where('user_id', $userid);
             }
         }

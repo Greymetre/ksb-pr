@@ -87,7 +87,7 @@ class MasterDistributorApiController extends Controller
             return $query->where('id', $user->customerid);
         }
 
-        if ($this->hasAnyRole($user, ['superadmin', 'Admin', 'subAdmin', 'Sub_Admin'])) {
+        if ($this->hasAnyRole($user, ['superadmin', 'Admin', 'subAdmin', 'Sub_Admin', 'SubAdmin'])) {
             return $query;
         }
 
@@ -139,8 +139,8 @@ class MasterDistributorApiController extends Controller
                     $isSuperAdmin = 
                         $authUser->hasRole('superadmin') || 
                         $authUser->hasRole('Admin') ||
-                        $authUser->hasRole('subAdmin') ||
-                        $authUser->hasRole('Sub_Admin');
+                        $authUser->hasRole(['subAdmin', 'SubAdmin']) ||
+                        $authUser->hasRole(['Sub_Admin', 'SubAdmin']);
                 }
         
                 // Fallback: Check roles relation if loaded

@@ -237,7 +237,7 @@ class CustomController extends Controller
             $query = Customers::where(function ($query) use ($customer_ids_assign, $search, $user) {
                 $query->where('active', '=', 'Y')->whereIn('customertype', ['1', '3']);
                 if (!empty($customer_ids_assign)) {
-                    if(!$user->hasRole('superadmin') && !$user->hasRole('Admin') && !$user->hasRole('Sub_Admin'))
+                    if(!$user->hasRole('superadmin') && !$user->hasRole('Admin') && !$user->hasRole(['Sub_Admin', 'SubAdmin']))
                     {
                         $query->whereIn('id', $customer_ids_assign);
                     }

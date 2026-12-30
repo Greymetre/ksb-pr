@@ -118,7 +118,7 @@ class OrderDataTable extends DataTable
             $query->where('seller_id', auth()->user()->customerid);
         } else {
 
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('Sub billing')  && !Auth::user()->hasRole('Customer Dealer')) {
+            if (!userHasAllDataAccess() && !Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('Sub billing')  && !Auth::user()->hasRole('Customer Dealer')) {
                 $query->where(function ($subQuery) use ($userids) {
                     $subQuery->whereIn('executive_id', $userids)
                         ->orWhereIn('created_by', $userids);

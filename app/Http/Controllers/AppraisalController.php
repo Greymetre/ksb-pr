@@ -124,7 +124,7 @@ class AppraisalController extends Controller
                 'getdesignation'
             ])
                 ->where(function ($query) use ($request, $userids) {
-                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                         $query->whereIn('id', $userids);
                     }
 

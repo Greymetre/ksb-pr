@@ -84,8 +84,8 @@ class CustomerApiController extends Controller
                 $isSuperAdmin = 
                     $authUser->hasRole('superadmin') || 
                     $authUser->hasRole('Admin') ||
-                    $authUser->hasRole('subAdmin') ||
-                    $authUser->hasRole('Sub_Admin');
+                    $authUser->hasRole(['subAdmin', 'SubAdmin']) ||
+                    $authUser->hasRole(['Sub_Admin', 'SubAdmin']);
             }
     
             // Fallback: Check roles relation if loaded
@@ -314,8 +314,8 @@ class CustomerApiController extends Controller
                 $isSuperAdmin = 
                     $authUser->hasRole('superadmin') || 
                     $authUser->hasRole('Admin') ||
-                    $authUser->hasRole('subAdmin') ||
-                    $authUser->hasRole('Sub_Admin');
+                    $authUser->hasRole(['subAdmin', 'SubAdmin']) ||
+                    $authUser->hasRole(['Sub_Admin', 'SubAdmin']);
             }
     
             // Fallback: Check roles relation if loaded

@@ -26,7 +26,7 @@ class ActiveCustomerProcessController extends Controller
         $users_ids = getUsersReportingToAuth();
         $customer_ids = EmployeeDetail::whereIn('user_id', $users_ids)->pluck('customer_id')->toArray();
         $customers = Customers::where('active', 'Y');
-        if (!auth()->user()->hasRole('superadmin') && !auth()->user()->hasRole('Admin')) {
+        if (!auth()->user()->hasRole('superadmin') && !auth()->user()->hasRole(['Admin', 'SubAdmin'])) {
             $customers->whereIn('id', $customer_ids);
         }
         $customers = $customers->select('id', 'name')->get();
@@ -43,7 +43,7 @@ class ActiveCustomerProcessController extends Controller
                 'assignedBy:id,name'
             ]);
 
-            if (!auth()->user()->hasRole('superadmin') && !auth()->user()->hasRole('Admin')) {
+            if (!auth()->user()->hasRole('superadmin') && !auth()->user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('customer_id', $customer_ids);
             }
 

@@ -40,7 +40,7 @@ class VisitReportDataTable extends DataTable
     {
         $userids = getUsersReportingToAuth();
         return $model->with('createdbyname','users','customers','visittypename')->whereHas('users',function($query) use($userids){
-                                    if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                                    if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
                                     {
                                         $query->whereIn('id', $userids);
                                     }

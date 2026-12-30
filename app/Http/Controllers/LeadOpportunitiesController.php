@@ -28,7 +28,7 @@ class LeadOpportunitiesController extends Controller
         $users = User::whereDoesntHave('roles', function ($query) {
             $query->whereIn('id', config('constants.customer_roles'));
         })->where('active', '=', 'Y')->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->select('id', 'name')->orderBy('name')->get();
@@ -47,7 +47,7 @@ class LeadOpportunitiesController extends Controller
         if ($assigned_to) {
             $all_opportunities->where('assigned_to', $assigned_to);
         }
-        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
             $user_ids = getUsersReportingToAuth();
             $all_opportunities->whereIn('assigned_to', $user_ids);
         }

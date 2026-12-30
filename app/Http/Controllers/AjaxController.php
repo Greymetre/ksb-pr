@@ -413,7 +413,7 @@ class AjaxController extends Controller
                     $designationIds = is_array($designation_id) ? $designation_id : [$designation_id];
                     $query->whereIn('designation_id', array_filter($designationIds));
                 }
-                if (!$userinfo->hasRole('superadmin') && !$userinfo->hasRole('Admin') && !$userinfo->hasRole('Sub_Admin') && !$userinfo->hasRole('HR_Admin') && !$userinfo->hasRole('HO_Account')  && !$userinfo->hasRole('Sub_Support') && !$userinfo->hasRole('Accounts Order') && !$userinfo->hasRole('Service Admin') && !$userinfo->hasRole('All Customers')) {
+                if (!$userinfo->hasRole('superadmin') && !$userinfo->hasRole('Admin') && !$userinfo->hasRole(['Sub_Admin', 'SubAdmin']) && !$userinfo->hasRole('HR_Admin') && !$userinfo->hasRole('HO_Account')  && !$userinfo->hasRole('Sub_Support') && !$userinfo->hasRole('Accounts Order') && !$userinfo->hasRole('Service Admin') && !$userinfo->hasRole('All Customers')) {
                     $query->whereIn('id', $userids);
                 }
             })
@@ -2323,7 +2323,7 @@ public function userCityList(Request $request)
         // Filter by seller or buyer type
         if ($request->is_seller == 1) {
             $query->where(function ($query) use ($userids) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                     if (Auth::user()->hasRole('Accounts Order')) {
                         $userids = User::whereIn('branch_id', explode(',', Auth::user()->branch_show))->pluck('id');
                     }
@@ -2334,7 +2334,7 @@ public function userCityList(Request $request)
         } elseif ($request->is_seller == 0) {
             $query->whereIn('customertype', ['1', '3', '4', '5', '6'])
                 ->where(function ($query) use ($userids) {
-                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                         $query->whereIn('executive_id', $userids)
                             ->orWhereIn('created_by', $userids);
                     }
@@ -2850,7 +2850,7 @@ public function userCityList(Request $request)
                 }
             }
         }
-        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('Service Admin') && !Auth::user()->hasRole('CRM_Support')) {
+        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Sub_Admin', 'SubAdmin']) && !Auth::user()->hasRole('Service Admin') && !Auth::user()->hasRole('CRM_Support')) {
             $query->where('assign_user', Auth::user()->id);
         }
         foreach ($filters as $key => $value) {

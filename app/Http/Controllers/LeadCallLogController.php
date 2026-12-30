@@ -24,7 +24,7 @@ class LeadCallLogController extends Controller
         $user_ids = getUsersReportingToAuth();
         $users = User::select('id', 'name')->where('active', 'Y');
 
-        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
             $users = $users->whereIn('id', $user_ids);
         }
         $users = $users->get();
@@ -45,7 +45,7 @@ class LeadCallLogController extends Controller
                 $query->whereDate('started_at', '<=', $request->end_date);
             }
 
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('user_id', $user_ids); // ✅ should be user_id not id
             }
 
@@ -168,7 +168,7 @@ class LeadCallLogController extends Controller
             $query->whereDate('started_at', '<=', $request->end_date);
         }
 
-        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
             $query->whereIn('user_id', $user_ids); // ✅ should be user_id not id
         }
 

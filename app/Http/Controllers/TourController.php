@@ -107,7 +107,7 @@ class TourController extends Controller
         $userids = getUsersReportingToAuth();
         // $userids = getUsersReportingToAuth();
         $users = User::where(function($query) use($userids){
-                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('subAdmin'))
+                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole(['subAdmin', 'SubAdmin']))
                                 {
                                     $query->whereIn('id',$userids);
                                 }
@@ -150,7 +150,7 @@ class TourController extends Controller
                                 });
                             }
 
-                            if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('subAdmin'))
+                            if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole(['subAdmin', 'SubAdmin']))
                             {
                                 $query->whereIn('userid',$all_reporting_user_ids);
                             }
@@ -269,7 +269,7 @@ class TourController extends Controller
     {
         $userids = getUsersReportingToAuth();
         $users = User::where(function($query) use($userids){
-                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
                                 {
                                     $query->whereIn('id',$userids);
                                 }

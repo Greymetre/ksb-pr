@@ -655,7 +655,7 @@ class CustomerController extends Controller
                         }
                     })
                     ->whereHas('getemployeedetail', function ($querys) use ($userids, $user) {
-                        if (!$user->hasRole('superadmin') && !$user->hasRole('Admin') && !$user->hasRole('Sub_Admin') && !$user->hasRole('HR_Admin') && !$user->hasRole('HO_Account')) {
+                        if (!$user->hasRole('superadmin') && !$user->hasRole('Admin') && !$user->hasRole(['Sub_Admin', 'SubAdmin']) && !$user->hasRole('HR_Admin') && !$user->hasRole('HO_Account')) {
                             $querys->whereIn('user_id', $userids);
                         }
                     })
@@ -721,7 +721,7 @@ class CustomerController extends Controller
                 })
                 ->whereNotNull('sap_code')
                 ->whereIn('customertype', ['1', '3']);
-                if(!$user->hasRole('superadmin') && !$user->hasRole('Admin') && !$user->hasRole('Sub_Admin')){
+                if(!$user->hasRole('superadmin') && !$user->hasRole('Admin') && !$user->hasRole(['Sub_Admin', 'SubAdmin'])){
                     $query = $query->whereIn('id', $customer_ids_assign);
                 }
                 if (!empty($search)) {
@@ -1087,7 +1087,7 @@ class CustomerController extends Controller
             return;
         }
 
-        $isSuperAdmin = $this->customerListHasAnyRole($authUser, ['superadmin', 'Admin', 'subAdmin', 'Sub_Admin']);
+        $isSuperAdmin = $this->customerListHasAnyRole($authUser, ['superadmin', 'Admin', 'subAdmin', 'Sub_Admin', 'SubAdmin']);
 
         if ($isSuperAdmin) {
             if ($request->filled('for_user_id')) {

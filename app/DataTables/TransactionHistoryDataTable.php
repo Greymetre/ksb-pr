@@ -97,7 +97,7 @@ class TransactionHistoryDataTable extends DataTable
         } else {
             $userid = Auth::user()->id;
             $userinfo = User::where('id','=',$userid)->first();
-            if (!$userinfo->hasRole('superadmin') && !$userinfo->hasRole('Admin') && !$userinfo->hasRole('Sub_Admin') && !$userinfo->hasRole('HR_Admin') && !$userinfo->hasRole('HO_Account')  && !$userinfo->hasRole('Sub_Support') && !$userinfo->hasRole('Accounts Order') && !$userinfo->hasRole('Service Admin') && !$userinfo->hasRole('All Customers')) {
+            if (!$userinfo->hasRole('superadmin') && !$userinfo->hasRole('Admin') && !$userinfo->hasRole(['Sub_Admin', 'SubAdmin']) && !$userinfo->hasRole('HR_Admin') && !$userinfo->hasRole('HO_Account')  && !$userinfo->hasRole('Sub_Support') && !$userinfo->hasRole('Accounts Order') && !$userinfo->hasRole('Service Admin') && !$userinfo->hasRole('All Customers')) {
                 $branch_customer_id = Customers::whereIn('executive_id', $userids)->pluck('id');
                 $data->whereIn('customer_id', $branch_customer_id);
             }

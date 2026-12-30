@@ -19,7 +19,7 @@ class TargetController extends Controller
     {
         $userids = getUsersReportingToAuth();
         $users= User::where('active','=','Y')->where(function($query) use($userids){
-                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
                                 {
                                     $query->whereIn('id',$userids);
                                 }

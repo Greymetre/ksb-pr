@@ -35,7 +35,7 @@ class LeadContactsController extends Controller
 
     public function getLeadContacts(Request $request){
         $lead_contacts = LeadContact::with(['lead']); 
-        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
             $user_ids = getUsersReportingToAuth();
             $lead_ids = Lead::whereIn('assign_to', $user_ids)
                 ->orWhereIn('created_by', $user_ids)
@@ -71,7 +71,7 @@ class LeadContactsController extends Controller
         $page_result = ($page_number-1) * $results_per_page;
 
         $lead_contacts = LeadContact::with(['lead']);
-        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
             $user_ids = getUsersReportingToAuth();
             $lead_ids = Lead::whereIn('assign_to', $user_ids)
                 ->orWhereIn('created_by', $user_ids)

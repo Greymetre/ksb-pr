@@ -32,7 +32,7 @@ class FieldActivityExport implements FromCollection,WithHeadings,ShouldAutoSize,
     public function collection()
     {
         return User::with('cities','roles')->where(function ($query)  {
-                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
 
                                 {
                                     $query->whereIn('id', $this->userids);

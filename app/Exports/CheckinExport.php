@@ -55,7 +55,7 @@ $this->reportingUsers = User::whereIn('id', $allReportingIds)
     'orders_sum')->where(function ($query) {
             if ($this->user_id) {
                 $query->where('user_id', $this->user_id);
-            } elseif (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('HR_Admin')) {
+            } elseif (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole(['Sub_Admin', 'SubAdmin']) && !Auth::user()->hasRole('HR_Admin')) {
                 $query->whereIn('user_id', $this->userids);
             }
             if ($this->division_id && $this->division_id != null && $this->division_id != '') {

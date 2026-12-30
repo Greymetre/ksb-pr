@@ -780,7 +780,7 @@ class DashboardController extends Controller
 
         $query = OrderDetails::with(['orders', 'orders.sellers', 'orders.buyers', 'orders.createdbyname', 'orders.getuserdetails.getdivision', 'orders.buyers.customeraddress.cityname', 'orders.buyers.customeraddress.statename', 'products', 'products.productpriceinfo', 'orders.getuserdetails.getbranch', 'orders.sellers.customeraddress.cityname', 'orders.createdbyname.getbranch', 'orders.createdbyname.getbranch'])->where(function ($query) use ($request) {
             $query->whereHas('orders', function ($q) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                     $userids = getUsersReportingToAuth();
                     $customer_ids = Customers::whereIn('executive_id', $userids)->orWhereIn('created_by', $userids)->pluck('id');
                     $q->whereIn('buyer_id', $customer_ids)

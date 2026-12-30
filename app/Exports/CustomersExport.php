@@ -77,7 +77,7 @@ class CustomersExport implements FromCollection, WithHeadings, ShouldAutoSize, W
                 });
             }
 
-            if (!Auth::user()->hasRole(['superadmin', 'Admin'])) {
+            if (!Auth::user()->hasRole(['superadmin', 'Admin', 'SubAdmin'])) {
                 $query->where(function ($query) {
                     $query->whereIn('executive_id', $this->userids)
                         ->orWhereIn('created_by', $this->userids);

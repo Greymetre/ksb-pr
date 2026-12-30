@@ -66,7 +66,7 @@ class SalesTargetDatatable extends DataTable
     {
         $userids = getUsersReportingToAuth();
         return $model->with('users','createdbyname')->whereHas('users', function($query) use($userids){
-                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
                                 {
                                     $query->whereIn('userid',$userids);
                                 }

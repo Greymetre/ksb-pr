@@ -73,7 +73,7 @@ class LoyaltyRetialerSummaryReportExport implements FromCollection, WithHeadings
             if (
                 !auth()->user()->hasRole('superadmin') &&
                 !auth()->user()->hasRole('Admin') &&
-                !auth()->user()->hasRole('Sub_Admin')
+                !auth()->user()->hasRole(['Sub_Admin', 'SubAdmin'])
             ) {
                 $query->where(function ($q) use ($userids) {
                     $q->whereIn('executive_id', $userids)

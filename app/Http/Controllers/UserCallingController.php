@@ -143,7 +143,7 @@ class UserCallingController extends Controller
     private function visibleUser(int $userId): ?User
     {
         $auth = Auth::user();
-        if (!$auth->hasRole('superadmin') && !$auth->hasRole('Admin') && !$auth->hasRole('Sub_Admin')
+        if (!$auth->hasRole('superadmin') && !$auth->hasRole('Admin') && !$auth->hasRole(['Sub_Admin', 'SubAdmin'])
             && !in_array($userId, array_map('intval', getUsersReportingToAuth()), true)) {
             return null;
         }

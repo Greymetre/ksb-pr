@@ -106,7 +106,7 @@ class ResignationDataTable extends DataTable
             $query->where('id', 29);
         })->get();
 
-        if (!auth()->user()->hasRole('superadmin') && !auth()->user()->hasRole('Admin') && !auth()->user()->hasRole('Sub_Admin') && !auth()->user()->hasRole('HR_Admin')) {
+        if (!auth()->user()->hasRole('superadmin') && !auth()->user()->hasRole('Admin') && !auth()->user()->hasRole(['Sub_Admin', 'SubAdmin']) && !auth()->user()->hasRole('HR_Admin')) {
             $userid = !empty($userid) ? $userid : Auth::user()->id;
             $all_ids_array = array($userid);
             $test = getAllChild(array($userid), $all_users);

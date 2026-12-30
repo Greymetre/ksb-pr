@@ -57,7 +57,7 @@ class TourProgrammeDataTable extends DataTable
     {
         $userids = getUsersReportingToAuth();
         return $model->with('userinfo')->where(function($query) use($userids){
-                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
                                 {
                                     $query->whereIn('userid',$userids);
                                 }

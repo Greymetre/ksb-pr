@@ -26,7 +26,7 @@ class DistributorExport implements FromCollection,WithHeadings,ShouldAutoSize,Wi
                                 $query->where('type_name', '=', 'distributor')->orWhere('type_name', '=', 'Dealer');
                             })
                             ->where(function ($query)  {
-                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
 
                                 {
                                     $query->whereIn('executive_id', $this->userids);

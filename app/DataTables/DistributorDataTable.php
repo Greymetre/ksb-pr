@@ -75,7 +75,7 @@ class DistributorDataTable extends DataTable
         $userids = getUsersReportingToAuth();
         return $model->whereIn('customertype', ['1'])
                             ->where(function($query) use($userids){
-                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
                                 {
                                     $query->whereIn('executive_id',$userids);
                                 }

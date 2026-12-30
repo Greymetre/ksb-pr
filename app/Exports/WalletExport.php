@@ -24,7 +24,7 @@ class WalletExport implements FromCollection,WithHeadings,ShouldAutoSize,WithMap
     public function collection()
     {
         return Wallet::with('customers','usersinfo')->where(function ($query)  {
-                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
 
                                 {
                                     $query->whereIn('user_id', $this->userids);

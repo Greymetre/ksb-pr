@@ -41,7 +41,7 @@ class OrderEmailExport implements FromCollection,WithHeadings,ShouldAutoSize,Wit
             if($this->pending_status == '2'){
 
                  return OrderDetails::with('orders','orders.createdbyname')->where('status_id',$this->pending_status)->whereHas('orders',function ($query)  {
-                    if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                    if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
                     {
                         $query->whereIn('created_by', $this->userids);
                     }
@@ -69,7 +69,7 @@ class OrderEmailExport implements FromCollection,WithHeadings,ShouldAutoSize,Wit
             }else{
 
             return OrderDetails::with('orders','orders.createdbyname')->whereHas('orders',function ($query)  {
-                    if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                    if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
                     {
                         $query->whereIn('created_by', $this->userids);
                     }

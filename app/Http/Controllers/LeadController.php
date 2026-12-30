@@ -52,7 +52,7 @@ class LeadController extends Controller
         $users = User::where('active', '=', 'Y')->whereDoesntHave('roles', function ($query) {
             $query->whereIn('id', config('constants.customer_roles'));
         })->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->select('id', 'name')->orderBy('id')->get();
@@ -60,7 +60,7 @@ class LeadController extends Controller
         $lead_sources = config('constants.LEAD_SOURCES');
         $pincodes = Pincode::where('active', '=', 'Y')
             ->whereHas('assigncitiesusers', function ($query) use ($userids) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                     $query->whereIn('userid', $userids);
                 }
             })
@@ -136,7 +136,7 @@ class LeadController extends Controller
         }
 
         // dd(auth()->user()->hasRole('superadmin'));
-        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
             $user_ids = getUsersReportingToAuth();
             $leads->whereIn('assign_to', $user_ids);
         }
@@ -238,7 +238,7 @@ class LeadController extends Controller
         $page_result = ($page_number - 1) * $results_per_page;
 
         $leads = Lead::with(['contacts', 'opportunities']);
-        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
             $user_ids = getUsersReportingToAuth();
             $leads->where('assign_to', $user_ids);
         }
@@ -550,7 +550,7 @@ class LeadController extends Controller
         $users = User::where('active', '=', 'Y')->whereDoesntHave('roles', function ($query) {
             $query->whereIn('id', config('constants.customer_roles'));
         })->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->select('id', 'name')->orderBy('id')->get();
@@ -678,7 +678,7 @@ class LeadController extends Controller
         $users = User::whereDoesntHave('roles', function ($query) {
             $query->whereIn('id', config('constants.customer_roles'));
         })->where('active', '=', 'Y')->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->select('id', 'name')->orderBy('name')->get();
@@ -697,7 +697,7 @@ class LeadController extends Controller
             ->select('id', 'pincode')->orderBy('id', 'desc')->get();
         $countries = Country::where('active', '=', 'Y')
             ->whereHas('countrystates', function ($query) use ($userids) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                     $query->whereHas('statecities', function ($query) use ($userids) {
                         $query->whereHas('assignusers', function ($q) use ($userids) {
                             $q->whereIn('userid', $userids);
@@ -762,7 +762,7 @@ class LeadController extends Controller
         $users = User::where('active', '=', 'Y')->whereDoesntHave('roles', function ($query) {
             $query->whereIn('id', config('constants.customer_roles'));
         })->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->select('id', 'name')->orderBy('id')->get();
@@ -1044,7 +1044,7 @@ class LeadController extends Controller
         if ($request->ajax()) {
             $data = LeadCheckIn::with('users:id,name', 'lead:id,company_name,lead_source', 'lead.address')
                 ->whereHas('users', function ($query) use ($userids, $request) {
-                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                         $query->whereIn('id', $userids);
                     }
                     if ($request->user_id && $request->user_id != null && $request->user_id != '') {

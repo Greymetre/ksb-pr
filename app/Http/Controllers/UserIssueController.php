@@ -231,7 +231,7 @@ class UserIssueController extends Controller
     {
         $auth = Auth::user();
 
-        return $auth->hasRole('superadmin') || $auth->hasRole('Admin') || $auth->hasRole('Sub_Admin');
+        return $auth->hasRole('superadmin') || $auth->hasRole('Admin') || $auth->hasRole(['Sub_Admin', 'SubAdmin']);
     }
 
     private function branchNames($branchIds): ?string

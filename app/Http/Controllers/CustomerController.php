@@ -153,7 +153,7 @@ class CustomerController extends Controller
         $userids = getUsersReportingToAuth();
 
         $beats = Beat::where('active', '=', 'Y')->whereHas('beatusers', function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('user_id', $userids);
             }
         })->select('id', 'beat_name')->get();
@@ -161,13 +161,13 @@ class CustomerController extends Controller
         $users = User::whereDoesntHave('roles', function ($query) {
             $query->whereIn('id', config('constants.customer_roles'));
         })->where('active', '=', 'Y')->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->select('id', 'name')->orderBy('name')->get();
         $states = State::where('active', '=', 'Y')
             ->whereHas('statecities', function ($query) use ($userids) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                     $query->whereHas('assignusers', function ($q) use ($userids) {
                         $q->whereIn('userid', $userids);
                     });
@@ -175,7 +175,7 @@ class CustomerController extends Controller
             })
             ->select('id', 'state_name')->orderBy('state_name')->get();
         $cities = City::where('active', '=', 'Y')->whereHas('assignusers', function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('userid', $userids);
             }
         })->select('id', 'city_name')->orderBy('city_name')->get();
@@ -291,7 +291,7 @@ class CustomerController extends Controller
                                 ->Orwhere('sap_code', 'like', "%{$search}%");
                         });
                     }
-                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('Sub_Support')  && !Auth::user()->hasRole('HO_Account')  && !Auth::user()->hasRole('HR_Admin') && !Auth::user()->hasRole('Service Admin') && !Auth::user()->hasRole('All Customers') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('Customer Dealer') && !Auth::user()->hasRole('Data_Crm')  && !Auth::user()->hasRole('Sub billing')) {
+                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('Sub_Support')  && !Auth::user()->hasRole('HO_Account')  && !Auth::user()->hasRole('HR_Admin') && !Auth::user()->hasRole('Service Admin') && !Auth::user()->hasRole('All Customers') && !Auth::user()->hasRole(['Sub_Admin', 'SubAdmin']) && !Auth::user()->hasRole('Customer Dealer') && !Auth::user()->hasRole('Data_Crm')  && !Auth::user()->hasRole('Sub billing')) {
                         $query->where(function ($visibilityQuery) use ($userids) {
                             $visibilityQuery->whereIn('executive_id', $userids)
                                 ->orWhereIn('created_by', $userids)
@@ -420,14 +420,14 @@ class CustomerController extends Controller
         $userids = getUsersReportingToAuth();
         $pincodes = Pincode::where('active', '=', 'Y')
             ->whereHas('assigncitiesusers', function ($query) use ($userids) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                     $query->whereIn('userid', $userids);
                 }
             })
             ->select('id', 'pincode')->orderBy('id', 'desc')->get();
         $countries = Country::where('active', '=', 'Y')
             ->whereHas('countrystates', function ($query) use ($userids) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                     $query->whereHas('statecities', function ($query) use ($userids) {
                         $query->whereHas('assignusers', function ($q) use ($userids) {
                             $q->whereIn('userid', $userids);
@@ -444,7 +444,7 @@ class CustomerController extends Controller
         })->whereDoesntHave('roles', function ($query) {
             $query->wherein('id', config('constants.customer_roles'));
         })->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->select('id', 'name')->orderBy('id', 'desc')->get();
@@ -718,7 +718,7 @@ class CustomerController extends Controller
             $customers->customershippingaddress->pincode_id ?? null
         );
         $countries = Country::where('active', '=', 'Y')->whereHas('countrystates', function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereHas('statecities', function ($query) use ($userids) {
                     $query->whereHas('assignusers', function ($q) use ($userids) {
                         $q->whereIn('userid', $userids);
@@ -736,7 +736,7 @@ class CustomerController extends Controller
         $users = User::whereDoesntHave('roles', function ($query) {
             $query->wherein('id', config('constants.customer_roles'));
         })->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->select('id', 'name')->orderBy('id', 'desc')->get();
@@ -1123,7 +1123,7 @@ class CustomerController extends Controller
             'HR_Admin',
             'Service Admin',
             'All Customers',
-            'Sub_Admin',
+            'Sub_Admin', 'SubAdmin',
             'Data_Crm',
             'Sub billing',
         ]);

@@ -60,7 +60,7 @@
                 return $query->where('seller_id', auth()->user()->customerid);
             }
 
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('Sub billing')) {
+            if (!userHasAllDataAccess() && !Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('Sub billing')) {
                 $userids = getUsersReportingToAuth();
 
                 return $query->where(function ($subQuery) use ($userids) {
@@ -117,7 +117,7 @@
             $retailerCustomerTypeId = optional($customerTypes->first(fn ($type) => $type->isRetailer()))->id;
 
             $users = User::where(function ($query) use ($userids) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!userHasAllDataAccess() && !Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
                     $query->whereIn('id', $userids);
                 }
             })->whereHas('roles', function ($query) {
@@ -379,7 +379,7 @@ return view('orders.create', compact(
             //     ->get();
 
             $users = User::where(function ($query) use ($userids) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!userHasAllDataAccess() && !Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
                     $query->whereIn('id', $userids);
                 }
             })->whereHas('roles', function ($query) {

@@ -62,7 +62,7 @@ class GeoLocator extends Controller
         abort_if(!auth()->user()->hasRole('superadmin') && !auth()->user()->hasRole('Admin') && Gate::denies('geo_locator_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
         $customers = Customers::whereNotNull('latitude')->whereNotNull('longitude')->where('latitude', '!=', '')->where('longitude', '!=', '')->select('id', 'name', 'first_name', 'last_name', 'mobile', 'latitude', 'longitude', 'customertype')->with('customeraddress', 'customertypes', 'customerdetails');
-        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
             $userIds = getUsersReportingToAuth();
             $customerIds = EmployeeDetail::whereIn('user_id', $userIds)->pluck('customer_id');
             $customers->whereIn('id', $customerIds);
@@ -131,7 +131,7 @@ class GeoLocator extends Controller
             $customers = $customers->get();
         } else {
             $customers = Lead::whereNotNull('latitude')->whereNotNull('longitude')->where('latitude', '!=', '')->where('longitude', '!=', '')->select('id', 'company_name', 'lead_source', 'latitude', 'longitude', 'status', 'assign_to')->with('address', 'contacts', 'status_is', 'assign_user', 'opportunities.status_is');
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $customers->whereIn('assign_to', getUsersReportingToAuth());
             }
 

@@ -45,7 +45,7 @@ class TasksController extends Controller
     {
         //abort_if(Gate::denies('tasks_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         $users = User::where(function ($query) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 // $query->whereIn('id',$userids);
             }
             $query->where('active', 'Y');
@@ -132,14 +132,14 @@ class TasksController extends Controller
         $userids = getUsersReportingToAuth();
 
         $users = User::where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 // $query->whereIn('id',$userids);
             }
             $query->where('active', 'Y');
         })->select('id', 'name')->get();
 
         $customers = Customers::where('active', '=', 'Y')->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 // $query->whereIn('executive_id',$userids);
             }
         })
@@ -251,13 +251,13 @@ class TasksController extends Controller
         $task = Tasks::find($id);
 
         $users = User::where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 // $query->whereIn('id',$userids);
             }
             $query->where('active', 'Y');
         })->select('id', 'name')->get();
         $customers = Customers::where('active', '=', 'Y')->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 // $query->whereIn('executive_id',$userids);
             }
         })
@@ -299,13 +299,13 @@ class TasksController extends Controller
 
 
         $users = User::where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 // $query->whereIn('id',$userids);
             }
             $query->where('active', 'Y');
         })->select('id', 'name')->get();
         $customers = Customers::where('active', '=', 'Y')->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 // $query->whereIn('executive_id',$userids);
             }
         })

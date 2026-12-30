@@ -61,7 +61,7 @@ class SalesController extends Controller
             $query->where('type_name', '=', 'distributor');
         })
             ->where(function ($query) use ($userids) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                     $query->whereIn('executive_id', $userids);
                 }
             })
@@ -70,7 +70,7 @@ class SalesController extends Controller
             ->get();
         $buyers = Customers::whereIn('customertype', ['2', '3', '4', '5', '6'])
             ->where(function ($query) use ($userids) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                     $query->whereIn('executive_id', $userids);
                 }
             })

@@ -52,7 +52,7 @@ class PaymentController extends Controller
         $userids = getUsersReportingToAuth();
         $customers = Customers::where('active','=','Y')
                             ->where(function($query) use($userids){
-                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
                                 {
                                     $query->whereIn('executive_id',$userids);
                                 }
@@ -149,7 +149,7 @@ class PaymentController extends Controller
         $userids = getUsersReportingToAuth();
         $customers = Customers::where('active','=','Y')
                             ->where(function($query) use($userids){
-                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
                                 {
                                     $query->whereIn('executive_id',$userids);
                                 }

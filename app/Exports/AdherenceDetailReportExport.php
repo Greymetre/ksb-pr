@@ -35,7 +35,7 @@ class AdherenceDetailReportExport implements FromCollection,WithHeadings,ShouldA
                                 {
                                     $query->whereDate('beat_date', '<=', date('Y-m-d',strtotime($this->end_date)));
                                 }
-                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
 
                                 {
                                     $query->whereIn('user_id', getUsersReportingToAuth());

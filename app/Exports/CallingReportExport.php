@@ -45,7 +45,7 @@ class CallingReportExport implements FromArray, WithHeadings, ShouldAutoSize, Wi
     public function array(): array
     {
         $auth = Auth::user();
-        $isAdmin = $auth->hasRole('superadmin') || $auth->hasRole('Admin') || $auth->hasRole('Sub_Admin');
+        $isAdmin = $auth->hasRole('superadmin') || $auth->hasRole('Admin') || $auth->hasRole(['Sub_Admin', 'SubAdmin']);
 
         $remarks = UserCallingRemark::with(['user.getdivision', 'user.getdesignation', 'user.userinfo', 'createdBy'])
             ->whereDate('call_date', '>=', $this->startDate)

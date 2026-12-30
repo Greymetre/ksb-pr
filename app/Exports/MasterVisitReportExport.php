@@ -24,7 +24,7 @@ class MasterVisitReportExport implements FromCollection,WithHeadings,ShouldAutoS
     public function collection()
     {
         return VisitReport::with('users','customers','customeraddress')->where(function ($query)  {
-                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
 
                                 {
                                     $query->whereIn('user_id', $this->userids);

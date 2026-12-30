@@ -24,7 +24,7 @@ class VisitReportExport implements FromCollection,WithHeadings,ShouldAutoSize,Wi
     public function collection()
     {
         return VisitReport::where(function ($query)  {
-                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
 
                                 {
                                     $query->whereIn('user_id', $this->userids);

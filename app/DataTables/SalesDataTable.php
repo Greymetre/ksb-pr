@@ -79,7 +79,7 @@ class SalesDataTable extends DataTable
     {
         $userids = getUsersReportingToAuth();
         $query = $model->with('buyers', 'sellers', 'createdbyname', 'status', 'orders')->whereHas('orders', function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('Sub billing')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole(['Sub_Admin', 'SubAdmin']) && !Auth::user()->hasRole('Sub billing')) {
                 $query->where(function ($subQuery) use ($userids) {
                     $subQuery->whereIn('executive_id', $userids)
                         ->orWhereIn('created_by', $userids);

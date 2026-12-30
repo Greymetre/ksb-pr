@@ -54,7 +54,7 @@ class DealerGrowthExport implements FromCollection, WithHeadings, WithMapping, S
             DB::raw('0 as last_year_invoice_date_array'),
         );
 
-        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
             $userids = getUsersReportingToAuth();
             $customer_ids = Customers::whereIn('executive_id', $userids)->orWhereIn('created_by', $userids)->pluck('id');
             $query->whereIn('customer_id', $customer_ids);

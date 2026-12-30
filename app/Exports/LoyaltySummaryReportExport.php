@@ -35,7 +35,7 @@ class LoyaltySummaryReportExport implements FromCollection, WithHeadings, Should
         $userinfo = User::where('id', '=', $userid)->first();
         if ($this->state_id && !empty($this->state_id)) {
             $data = State::where('id', $this->state_id);
-        } else if (!$userinfo->hasRole('superadmin') && !$userinfo->hasRole('Admin') && !$userinfo->hasRole('Sub_Admin') && !$userinfo->hasRole('HR_Admin') && !$userinfo->hasRole('HO_Account')  && !$userinfo->hasRole('Sub_Support') && !$userinfo->hasRole('Accounts Order') && !$userinfo->hasRole('Service Admin') && !$userinfo->hasRole('All Customers')) {
+        } else if (!$userinfo->hasRole('superadmin') && !$userinfo->hasRole('Admin') && !$userinfo->hasRole(['Sub_Admin', 'SubAdmin']) && !$userinfo->hasRole('HR_Admin') && !$userinfo->hasRole('HO_Account')  && !$userinfo->hasRole('Sub_Support') && !$userinfo->hasRole('Accounts Order') && !$userinfo->hasRole('Service Admin') && !$userinfo->hasRole('All Customers')) {
             $state_ids = City::whereIn('id', auth()->user()->cities->pluck('city_id'))->pluck('state_id');
             $data = State::whereIn('id', $state_ids)->orderBy('id', 'asc');
         } else {

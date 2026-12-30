@@ -135,10 +135,10 @@ class PlannedSopDatatable extends DataTable
         $filters = $request->all();
         $data = $model->with(['getProduct.subcategories' , 'getProduct.categories', 'getBranch']);
         
-        if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Sub_Admin')){
+        if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Sub_Admin', 'SubAdmin'])){
             $data->whereRaw("FIND_IN_SET(?, view_only)", [Auth::user()->division_id]);
         }
-        if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Sub_Admin')){
+        if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Sub_Admin', 'SubAdmin'])){
             $branch_ids = explode(',', Auth::user()->branch_id);
             $data->whereIn('branch_id' , $branch_ids);
         }

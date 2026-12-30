@@ -35,7 +35,7 @@ class NewDealerSaleExport implements FromCollection, WithHeadings, WithMapping, 
     {
         $currentDate = Carbon::now();
         $firstDateOfApril = Carbon::createFromDate(null, 4, 1)->startOfDay()->toDateString();
-        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
             $userids = getUsersReportingToAuth();
             $customer_ids = Customers::whereIn('executive_id', $userids)->orWhereIn('created_by', $userids)->pluck('id');
             $new_dealers = Customers::where('creation_date', '>=', $firstDateOfApril)->whereIn('id', $customer_ids)->pluck('id');

@@ -67,7 +67,7 @@ class OrderController extends Controller
         if (method_exists($user, 'hasRole') && (
             $user->hasRole('superadmin') ||
             $user->hasRole('Admin') ||
-            $user->hasRole('Sub_Admin') ||
+            $user->hasRole(['Sub_Admin', 'SubAdmin']) ||
             $user->hasRole('Sub billing')
         )) {
             return $query;

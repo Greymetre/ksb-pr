@@ -43,7 +43,7 @@ class UserCityMapedExport implements FromCollection,WithHeadings,ShouldAutoSize,
         $page_result = ($page_number-1) * $results_per_page;
 
         return UserCityAssign::with('userinfo','reportinginfo','cityname','cityname.districtname','cityname.districtname.statename')->where(function ($query)  {
-                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
                                 {
                                     $query->whereIn('userid', $this->userids);
                                 }

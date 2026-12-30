@@ -54,7 +54,7 @@ class OrderExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
                 'orders.buyers.customertypes',
                 'orders.sellers'
             )->whereHas('orders', function ($query) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!userHasAllDataAccess() && !Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
                     $query->whereIn('created_by', $this->userids);
                 }
                 if ($this->pending_status == '0') {
@@ -118,7 +118,7 @@ class OrderExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
                 'orders.executive',
                 'orders.sellers'
             )->whereHas('orders', function ($query) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!userHasAllDataAccess() && !Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
                     $query->whereIn('created_by', $this->userids);
                 }
 

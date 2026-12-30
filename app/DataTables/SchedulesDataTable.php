@@ -87,7 +87,7 @@ if (auth()->user()->can(['beat_delete'])) {
 
     $query = $model->with('createdbyname', 'countryname', 'statename')
         ->whereHas('beatusers', function ($q) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $q->whereIn('user_id', $userids);
             }
         });

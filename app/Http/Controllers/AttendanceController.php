@@ -476,7 +476,7 @@ public function attendanceSummaryDownload(Request $request)
         })
         ->where('show_attandance_report', '1');
 
-    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('subAdmin')) {
+    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole(['subAdmin', 'SubAdmin'])) {
         $attendancesummary->whereIn('id', getUsersReportingToAuth());
     }
 

@@ -46,7 +46,7 @@ class TopDealerExport implements FromCollection, WithHeadings, WithMapping, Shou
             DB::raw('GROUP_CONCAT(invoice_date) as invoice_dates'),
         );
 
-        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
             $userids = getUsersReportingToAuth();
             $customer_ids = Customers::whereIn('executive_id', $userids)->orWhereIn('created_by', $userids)->pluck('id');
             $query->whereIn('customer_id', $customer_ids);

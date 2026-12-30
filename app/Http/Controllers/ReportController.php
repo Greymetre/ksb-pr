@@ -87,9 +87,9 @@ class ReportController extends Controller
         if ($request->ajax()) {
             $data = BeatSchedule::with('users:id,name', 'beats', 'beatcustomers', 'beatcheckininfo', 'beatscheduleorders')
                 ->where(function ($query) use ($start_date, $end_date, $userids) {
-                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                         $query->whereHas('users', function ($query) use ($userids) {
-                            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                                 $query->whereIn('id', $userids);
                             }
                         });
@@ -156,7 +156,7 @@ class ReportController extends Controller
             $data = user::whereDoesntHave('roles', function ($query) {
                 $query->whereIn('id', config('constants.customer_roles'));
             })->where(function ($query) use ($userids) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                     $query->whereIn('id', $userids);
                 }
             })->whereHas('roles', function ($query) {
@@ -172,7 +172,7 @@ class ReportController extends Controller
                         $query->whereDate('beat_date', '<=', date('Y-m-d', strtotime($end_date)));
                     }
                     
-                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                         $query->whereIn('user_id', $userids);
                     }
                 })
@@ -187,7 +187,7 @@ class ReportController extends Controller
                     if ($end_date) {
                         $query->whereDate('order_date', '<=', date('Y-m-d', strtotime($end_date)));
                     }
-                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                         $query->whereIn('created_by', $userids);
                     }
                 })
@@ -201,7 +201,7 @@ class ReportController extends Controller
                 if ($end_date) {
                     $query->whereDate('order_date', '<=', date('Y-m-d', strtotime($end_date)));
                 }
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                     $query->whereIn('created_by', $userids);
                 }
             })
@@ -228,7 +228,7 @@ class ReportController extends Controller
                 if ($end_date) {
                     $query->whereDate('created_at', '<=', date('Y-m-d', strtotime($end_date)));
                 }
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                     $query->whereIn('employee_id', $userids);
                 }
             })
@@ -561,7 +561,7 @@ public function dealerProductivityExport(Request $request)
                 // We will compute most things in addColumn instead
             ])
             ->whereHas('user', function ($q) use ($userids, $request) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                     $q->whereIn('id', $userids);
                 }
                 if ($request->user_id) {
@@ -992,7 +992,7 @@ public function dealerProductivityExport(Request $request)
                     //     });
                     // }
 
-                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                         $query->whereIn('user_id', $all_reporting_user_ids);
                     }
                 })
@@ -1217,7 +1217,7 @@ public function dealerProductivityExport(Request $request)
                     //     });
                     // }
 
-                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                         $query->whereIn('user_id', $all_reporting_user_ids);
                     }
                     // ✅ TYPE FILTER (ADD THIS)
@@ -1416,7 +1416,7 @@ public function counterVisitReportDownload(Request $request)
         if ($request->ajax()) {
             $data = Customers::with('customertypes', 'firmtypes', 'createdbyname')
                 ->where(function ($query) use ($userids) {
-                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                    if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                         $query->whereIn('executive_id', $userids);
                     }
                 })
@@ -1436,7 +1436,7 @@ public function counterVisitReportDownload(Request $request)
         $users = user::whereDoesntHave('roles', function ($query) {
             $query->whereIn('id', config('constants.customer_roles'));
         })->where('active', '=', 'Y')->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->select('id', 'name')->get();
@@ -1577,7 +1577,7 @@ public function counterVisitReportDownload(Request $request)
         $users = user::whereDoesntHave('roles', function ($query) {
             $query->whereIn('id', config('constants.customer_roles'));
         })->where('active', '=', 'Y')->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->select('id', 'name')->orderBy('name', 'asc')->get();
@@ -1595,7 +1595,7 @@ public function counterVisitReportDownload(Request $request)
             })->where('id', '=', $userid)->first();
             if ($request->state_id && !empty($request->state_id)) {
                 $data = State::where('id', $request->state_id);
-            } else if (!$userinfo->hasRole('superadmin') && !$userinfo->hasRole('Admin') && !$userinfo->hasRole('Sub_Admin') && !$userinfo->hasRole('HR_Admin') && !$userinfo->hasRole('HO_Account')  && !$userinfo->hasRole('Sub_Support') && !$userinfo->hasRole('Accounts Order') && !$userinfo->hasRole('Service Admin') && !$userinfo->hasRole('All Customers')) {
+            } else if (!$userinfo->hasRole('superadmin') && !$userinfo->hasRole('Admin') && !$userinfo->hasRole(['Sub_Admin', 'SubAdmin']) && !$userinfo->hasRole('HR_Admin') && !$userinfo->hasRole('HO_Account')  && !$userinfo->hasRole('Sub_Support') && !$userinfo->hasRole('Accounts Order') && !$userinfo->hasRole('Service Admin') && !$userinfo->hasRole('All Customers')) {
                 $state_ids = City::whereIn('id', auth()->user()->cities->pluck('city_id'))->pluck('state_id');
                 $data = State::whereIn('id', $state_ids)->orderBy('id', 'asc');
             } else {
@@ -1774,7 +1774,7 @@ public function counterVisitReportDownload(Request $request)
             $data = user::whereDoesntHave('roles', function ($query) {
                 $query->whereIn('id', config('constants.customer_roles'));
             })->where(function ($query) use ($userids) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                     $query->whereIn('id', $userids);
                 }
             })->whereHas('roles', function ($query) {
@@ -1861,7 +1861,7 @@ public function counterVisitReportDownload(Request $request)
         $users = user::whereDoesntHave('roles', function ($query) {
             $query->whereIn('id', config('constants.customer_roles'));
         })->where('active', '=', 'Y')->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->whereHas('roles', function ($query) {
@@ -1876,7 +1876,7 @@ public function counterVisitReportDownload(Request $request)
         $users = user::whereDoesntHave('roles', function ($query) {
             $query->whereIn('id', config('constants.customer_roles'));
         })->where('active', '=', 'Y')->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->whereHas('roles', function ($query) {
@@ -1891,7 +1891,7 @@ public function counterVisitReportDownload(Request $request)
         $users = user::whereDoesntHave('roles', function ($query) {
             $query->whereIn('id', config('constants.customer_roles'));
         })->where('active', '=', 'Y')->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->whereHas('roles', function ($query) {
@@ -1905,7 +1905,7 @@ public function counterVisitReportDownload(Request $request)
         $users = user::whereDoesntHave('roles', function ($query) {
             $query->whereIn('id', config('constants.customer_roles'));
         })->where('active', '=', 'Y')->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->whereHas('roles', function ($query) {
@@ -1919,7 +1919,7 @@ public function counterVisitReportDownload(Request $request)
         $users = user::whereDoesntHave('roles', function ($query) {
             $query->whereIn('id', config('constants.customer_roles'));
         })->where('active', '=', 'Y')->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->whereHas('roles', function ($query) {
@@ -1933,7 +1933,7 @@ public function counterVisitReportDownload(Request $request)
         $users = user::whereDoesntHave('roles', function ($query) {
             $query->whereIn('id', config('constants.customer_roles'));
         })->where('active', '=', 'Y')->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->whereHas('roles', function ($query) {
@@ -1957,7 +1957,7 @@ public function counterVisitReportDownload(Request $request)
             $users = user::whereDoesntHave('roles', function ($query) {
                 $query->whereIn('id', config('constants.customer_roles'));
             })->with('cities', 'roles')->where(function ($query) use ($userids) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                     $query->whereIn('id', $userids);
                 }
             })
@@ -2893,7 +2893,7 @@ public function counterVisitReportDownload(Request $request)
         $users = user::whereDoesntHave('roles', function ($query) {
             $query->whereIn('id', config('constants.customer_roles'));
         })->where('active', '=', 'Y')->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->whereHas('roles', function ($query) {
@@ -3987,7 +3987,7 @@ public function counterVisitReportDownload(Request $request)
             DB::raw('SUM(net_amount) as total_net_amounts'),
         );
 
-        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
             $userids = getUsersReportingToAuth();
             $customer_ids = Customers::whereIn('executive_id', $userids)->orWhereIn('created_by', $userids)->pluck('id');
             $query->whereIn('customer_id', $customer_ids);
@@ -4234,7 +4234,7 @@ public function counterVisitReportDownload(Request $request)
                 ->push(auth()->user()->customerid);
             $query->whereIn('customer_id', $child_customer);
         } else {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $userids = getUsersReportingToAuth();
                 $customer_ids = Customers::whereIn('executive_id', $userids)->orWhereIn('created_by', $userids)->pluck('id');
                 $query->whereIn('customer_id', $customer_ids);
@@ -4396,7 +4396,7 @@ public function counterVisitReportDownload(Request $request)
     public function new_dealer_sale_list(Request $request)
     {
         $firstDateOfApril = Carbon::createFromDate(null, 4, 1)->startOfDay()->toDateString();
-        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
             $userids = getUsersReportingToAuth();
             $customer_ids = Customers::whereIn('executive_id', $userids)->orWhereIn('created_by', $userids)->pluck('id');
             $new_dealers = Customers::where('creation_date', '>=', $firstDateOfApril)->whereIn('id', $customer_ids)->pluck('id');
@@ -4585,7 +4585,7 @@ public function counterVisitReportDownload(Request $request)
                         $query->whereIn('executive_id', $userIdsss)
                             ->orWhereIn('created_by', $userIdsss);
                     } else {
-                        if (!auth()->user()->hasRole('superadmin') && !auth()->user()->hasRole('Admin') && !auth()->user()->hasRole('Sub_Admin') && !auth()->user()->hasRole($role->name)) {
+                        if (!auth()->user()->hasRole('superadmin') && !auth()->user()->hasRole('Admin') && !auth()->user()->hasRole(['Sub_Admin', 'SubAdmin']) && !auth()->user()->hasRole($role->name)) {
                             $query->whereIn('executive_id', $userids)
                                 ->orWhereIn('created_by', $userids);
                         }
@@ -4654,7 +4654,7 @@ public function counterVisitReportDownload(Request $request)
         $users = user::whereDoesntHave('roles', function ($query) {
             $query->whereIn('id', config('constants.customer_roles'));
         })->where('active', '=', 'Y')->where(function ($query) use ($userids) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('id', $userids);
             }
         })->select('id', 'name')->orderBy('name', 'asc')->get();

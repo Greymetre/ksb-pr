@@ -41,7 +41,7 @@ class AttendanceExport implements FromCollection, WithHeadings, ShouldAutoSize, 
     {
         return Attendance::with('users', 'approveReject')->where(function ($query) {
 
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin'])) {
                 $query->whereIn('user_id', getUsersReportingToAuth());
             }
             if ($this->start_date) {

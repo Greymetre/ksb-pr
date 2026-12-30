@@ -84,7 +84,7 @@ class CustomersDataTable extends DataTable
         $userids = getUsersReportingToAuth();
         return $model->whereIn('customertype', ['2','3','4','5','6'])
                             ->where(function($query) use($userids){
-                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
+                                if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole(['Admin', 'SubAdmin']))
                                 {
                                     $query->whereIn('executive_id',$userids);
                                 }

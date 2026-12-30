@@ -37,7 +37,7 @@ class UserExport implements FromCollection, WithHeadings, ShouldAutoSize, WithMa
     {
         $data = User::with('createdbyname', 'getbranch', 'getdesignation', 'reportinginfo', 'userinfo', 'getdivision', 'resignation')
             ->where(function ($query) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('Sub_Admin')) {
+                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole(['Sub_Admin', 'SubAdmin'])) {
                     $query->whereIn('id', $this->userids);
                 }
                 // export always contains active users only
